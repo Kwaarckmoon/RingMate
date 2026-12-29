@@ -4,7 +4,7 @@
 
 For Assetto Corsa EVO.
 
-Official downloads: only here on [GitHub](https://github.com/Kwaarckmoon/RingMate), [Assetto.Club](https://assetto.club/mods/ringmate-see-what-s-behind-the-next-corner-dtl9), and [Overtake](https://www.overtake.gg/downloads/ringmate-%E2%80%93-see-whats-behind-the-next-corner.90129/). I don't upload RingMate anywhere else.
+Official downloads: only here on [GitHub](https://github.com/Kwaarckmoon/RingMate), [Assetto.Club](https://assetto.club/mods/ringmate-see-what-s-behind-the-next-corner-dtl9), and [Overtake](https://www.overtake.gg/downloads/ringmate-%E2%80%93-your-nordschleife-co-driver.90129/). I don't upload RingMate anywhere else.
 
 ![banner](images/banner.webp)
 
@@ -140,6 +140,6 @@ If I ever stop for good, I intend to release it as open source, so someone else 
 
 Until then, please see the [LICENSE](LICENSE) file for what you can and can't do.
 
-Official downloads: only here on [GitHub](https://github.com/Kwaarckmoon/RingMate), [Assetto.Club](https://assetto.club/mods/ringmate-see-what-s-behind-the-next-corner-dtl9), and [Overtake](https://www.overtake.gg/downloads/ringmate-%E2%80%93-see-whats-behind-the-next-corner.90129/). I don't upload RingMate anywhere else.
+Official downloads: only here on [GitHub](https://github.com/Kwaarckmoon/RingMate), [Assetto.Club](https://assetto.club/mods/ringmate-see-what-s-behind-the-next-corner-dtl9), and [Overtake](https://www.overtake.gg/downloads/ringmate-%E2%80%93-your-nordschleife-co-driver.90129/). I don't upload RingMate anywhere else.
 
 Unofficial fan project, not affiliated with KUNOS Simulazioni.
