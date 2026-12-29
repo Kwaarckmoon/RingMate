@@ -1,4 +1,4 @@
-// RingMate 1.3.0 - ringmate-laps - Your Nordschleife Co-Driver (Assetto Corsa EVO)
+// RingMate 1.4.0 - ringmate-laps - Your Nordschleife Co-Driver (Assetto Corsa EVO)
 // (c) 2026 Kwaarckmoon. Free to use, see LICENSE. Unofficial, not affiliated with KUNOS Simulazioni.
 (function() {
  "use strict";
@@ -482,6 +482,7 @@
    z: zg
   });
   if (!e) return;
+  if (zg) addTR(g, e, run.tr);
   const isBest = !prevBest || t < prevBest.t;
   const ref = getRef(g);
   if (run.p && run.p.length > 20 && (!ref || t < ref.t - 1)) {
@@ -619,6 +620,147 @@
   } catch (e) {
    log("Error: " + e);
   }
+ }
+ const TS = 10, TA = (() => {
+  let a = "";
+  for (let i = 35; i < 127; i++) if (i !== 92) a += String.fromCharCode(i);
+  return a;
+ })(), TB = TA.length, TI = {};
+ for (let i = 0; i < TB; i++) TI[TA[i]] = i;
+ const pct = v => {
+  v = num(v);
+  if (v === null) return 0;
+  return Math.max(0, Math.min(100, v > 1.5 ? v : v * 100));
+ };
+ function pedals(c, v) {
+  return [ Math.max(0, v || 0), pct(c && c.gas_percent), pct(c && c.brake_percent) ];
+ }
+ const tEnc = (v, g, b) => {
+  const n = (Math.min(399, Math.round(v)) * 21 + Math.round(g / 5)) * 21 + Math.round(b / 5);
+  return TA[Math.floor(n / TB / TB)] + TA[Math.floor(n / TB) % TB] + TA[n % TB];
+ };
+ function tDec(t) {
+  const o = [];
+  if (typeof t !== "string") return o;
+  for (let i = 0; i + 2 < t.length; i += 3) {
+   let n = (TI[t[i]] * TB + TI[t[i + 1]]) * TB + TI[t[i + 2]];
+   if (!(n >= 0)) return [];
+   const b = n % 21;
+   n = (n - b) / 21;
+   const g = n % 21;
+   o.push([ (n - g) / 21, g * 5, b * 5 ]);
+  }
+  return o;
+ }
+ function traceOf(q, gt, ta, te) {
+  const n = q.length, d = [ 0 ];
+  if (n < 50) return null;
+  for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
+  const at = t => {
+   let a = 0, b = n - 1;
+   if (t <= q[0][2]) return 0;
+   if (t >= q[b][2]) return d[b];
+   while (b - a > 1) {
+    const m = a + b >> 1;
+    if (q[m][2] <= t) a = m; else b = m;
+   }
+   return d[a] + (d[b] - d[a]) * (t - q[a][2]) / Math.max(1, q[b][2] - q[a][2]);
+  };
+  const T = [ ta ].concat(gt, [ te ]), out = [];
+  let k = 0;
+  for (let i = 0; i < T.length - 1; i++) {
+   if (T[i] === null || T[i + 1] === null || T[i + 1] <= T[i]) {
+    out.push("");
+    continue;
+   }
+   const a = at(T[i]), b = at(T[i + 1]), m = Math.max(1, Math.round((b - a) / TS));
+   let s2 = "";
+   k = 0;
+   {
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) {
+     const c = lo + hi >> 1;
+     if (d[c] <= a) lo = c; else hi = c;
+    }
+    k = lo;
+   }
+   for (let j = 0; j < m; j++) {
+    const x = a + (b - a) * j / m;
+    while (k < n - 2 && d[k + 1] < x) k++;
+    const f = Math.max(0, Math.min(1, (x - d[k]) / Math.max(.01, d[k + 1] - d[k]))), P = q[k], Q = q[k + 1], w = c => (P[c] || 0) + ((Q[c] || 0) - (P[c] || 0)) * f;
+    s2 += tEnc(w(3), w(4), w(5));
+   }
+   out.push(s2);
+  }
+  return out;
+ }
+ const trCache = {};
+ function getTR(g) {
+  if (!(g in trCache)) {
+   let v = null;
+   try {
+    const t = me.recall("tr_" + hk(g), "");
+    v = typeof t === "string" && t ? JSON.parse(t) : null;
+   } catch (e) {}
+   trCache[g] = v && typeof v === "object" ? v : {};
+  }
+  return trCache[g];
+ }
+ function addTR(g, e, tr) {
+  if (!tr || !e) return;
+  try {
+   const o = getTR(g), A = lapsOf(g);
+   o[e.at] = tr;
+   const have = A.filter(l => o[l.at]), keep = have.slice().sort((a, b) => a.t - b.t).slice(0, 2).concat(have.slice(-2)).map(l => String(l.at)), n = {};
+   Object.keys(o).forEach(k => {
+    if (keep.indexOf(k) >= 0) n[k] = o[k];
+   });
+   trCache[g] = n;
+   me.remember("tr_" + hk(g), JSON.stringify(n));
+   let L = [];
+   try {
+    const t = me.recall("trl", "");
+    L = typeof t === "string" && t ? JSON.parse(t) : [];
+   } catch (x) {}
+   if (!Array.isArray(L)) L = [];
+   const h = hk(g);
+   L = [ h ].concat(L.filter(x => x !== h));
+   L.slice(6).forEach(x => {
+    me.remember("tr_" + x, "");
+    for (const c in trCache) if (hk(c) === x) delete trCache[c];
+   });
+   me.remember("trl", JSON.stringify(L.slice(0, 6)));
+  } catch (x) {
+   log("Error: " + x);
+  }
+ }
+ function dropTR(g) {
+  try {
+   delete trCache[g];
+   if (me.recall("tr_" + hk(g), "")) me.remember("tr_" + hk(g), "");
+  } catch (e) {}
+ }
+ function traceCmp(g, y, arr, X) {
+  const T = getTR(g);
+  return X && T[X.at] ? bestLap(arr.filter(l => l !== X && T[l.at] && zOk(l.z, y))) : null;
+ }
+ function zoneTrace(T, i) {
+  const a = tDec(T[i]);
+  if (!a.length) return null;
+  const p = i > 0 ? tDec(T[i - 1]).slice(-10) : [];
+  return {
+   lead: p.length,
+   z: a,
+   all: p.concat(a)
+  };
+ }
+ function brakeAt(r) {
+  const A = r.all;
+  for (let i = 1; i < A.length - 1; i++) if (A[i][2] >= 15 && A[i - 1][2] < 15 && A[i + 1][2] >= 15) {
+   const f = (15 - A[i - 1][2]) / Math.max(1, A[i][2] - A[i - 1][2]);
+   return (i - 1 + f - r.lead) * TS;
+  }
+  return null;
  }
  const T24 = {
   flash: 0,
@@ -868,7 +1010,7 @@
    fd: 0,
    hit: 0,
    dist: 0,
-   q: [ [ cur.x, cur.y, cur.t ] ],
+   q: [ [ cur.x, cur.y, cur.t ].concat(pedals(c, own(c) ? speedKmh(c) : 0)) ],
    p: [ [ Math.round(cur.x), Math.round(cur.y), Math.round(cur.t - t0) ] ],
    vmax: 0,
    ri: -1,
@@ -966,8 +1108,10 @@
    at: now
   };
   if (is24 || isTF || isGP) try {
-   L.q.push([ cur.x, cur.y, cur.t ]);
-   run.g = gateTimes(run.lay, L.q).map(x => x === null ? null : x - L.t0);
+   L.q.push([ cur.x, cur.y, cur.t ].concat(pedals(c, vz)));
+   const gt = gateTimes(run.lay, L.q);
+   run.g = gt.map(x => x === null ? null : x - L.t0);
+   run.tr = traceOf(L.q, gt, L.t0, tf);
   } catch (e) {
    log("Error: " + e);
   }
@@ -1033,7 +1177,19 @@
     };
    }
    const step = Math.hypot(cur.x - prev.x, cur.y - prev.y);
-   if (step > JUMP || mine && step > 15 + Math.max(v0, v1) / 3.6 * dt / 1e3 * 2) {
+   let jump = step > JUMP || mine && step > 15 + Math.max(v0, v1) / 3.6 * dt / 1e3 * 2;
+   if (jump && mine && step <= 90 && T24.lap && !T24.lap.lay && !T24.lap.gl) {
+    const L = T24.lap, k = num(cc.current_lap_time_ms);
+    if (k !== null && k > 1e3 && Math.abs(k - (now - L.t0)) < 2500) {
+     jump = false;
+     T24.hist = [ cur ];
+     T24.jobs = T24.jobs.filter(j => j.fin);
+     T24.gp = null;
+     L.rs = (L.rs || 0) + 1;
+     log("Reset auf die Strecke - Runde laeuft weiter");
+    }
+   }
+   if (jump) {
     T24.hist = [ cur ];
     T24.jobs = T24.jobs.filter(j => j.fin);
     if (T24.lap) log("Teleport - Runde abgebrochen");
@@ -1098,7 +1254,7 @@
    if (T24.lap) {
     const L = T24.lap;
     L.dist += step;
-    if (step > .5) L.q.push([ cur.x, cur.y, cur.t ]);
+    if (step > .5) L.q.push([ cur.x, cur.y, cur.t ].concat(pedals(c, v)));
     if (v > L.vmax) L.vmax = v;
     if (tr) while (L.hit < tr.cps.length && segDist(tr.cps[L.hit][0], tr.cps[L.hit][1], prev.x, prev.y, cur.x, cur.y) < CP_R) L.hit++;
     const lp = L.p[L.p.length - 1];
@@ -1119,7 +1275,7 @@
    if (T24.gp) {
     const L = T24.gp;
     L.dist += step;
-    if (step > .5) L.q.push([ cur.x, cur.y, cur.t ]);
+    if (step > .5) L.q.push([ cur.x, cur.y, cur.t ].concat(pedals(c, v)));
     if (v > L.vmax) L.vmax = v;
     while (L.hit < GPC.length && segDist(GPC[L.hit][0], GPC[L.hit][1], prev.x, prev.y, cur.x, cur.y) < CP_R) L.hit++;
     const lp = L.p[L.p.length - 1];
@@ -1382,18 +1538,20 @@
     s.sel = null;
     s.pg = 0;
     s.zp = 0;
+    s.zd = null;
    }
    if (s.lv && now - s.lv > 6e3) {
     s.lv = 0;
     s.sel = null;
     s.pg = 0;
+    if (!s.pin) s.zd = null;
    }
    const byT = me.recall("sort", 0) === 1, PN = 5, pages = Math.max(1, Math.ceil(arr.length / PN));
    s.pages = pages;
    if (s.pg >= pages) s.pg = pages - 1;
    txt(s.pgT, s.pg + 1 + " / " + pages);
    txt(s.so, byT ? _L("Fastest", "Schnellste") : _L("Newest", "Neueste"));
-   const sig = s.pg + "|" + byT + "|" + s.sel + "|" + g + "|" + arr.length + "|" + (B ? B.t : 0) + "|" + (fl ? 1 : 0) + "|" + bs.join(",") + "|" + s.zp + "|" + me.recall("ztab", 0) + "/" + me.recall("zord", 0) + "/" + me.recall("ztop", 0) + (typeof _lg !== "undefined" ? _lg : "");
+   const sig = s.pg + "|" + byT + "|" + s.sel + "|" + g + "|" + arr.length + "|" + (B ? B.t : 0) + "|" + (fl ? 1 : 0) + "|" + bs.join(",") + "|" + s.zp + "|" + s.zd + "|" + me.recall("ztab", 0) + "/" + me.recall("zord", 0) + "/" + me.recall("ztop", 0) + (typeof _lg !== "undefined" ? _lg : "");
    if (sig !== s.sig) {
     s.sig = sig;
     let h = "";
@@ -1455,6 +1613,7 @@
      } else x += '<div class="jl-xs">' + _L("Sectors start with your next complete lap (start to finish).", "Sektoren gibt es ab der nächsten kompletten Runde (Start bis Ziel).") + "</div>";
      if (XL) x += zoneTop(g, vlay, arr, XL);
     }
+    if (s.zd !== null && s.zd !== undefined && XL && zOk(XL.z, vlay)) x = zoneDetail(g, vlay, arr, XL, s.zd);
     s.xp.innerHTML = x;
    }
    const bf = me.recall("blind", 0) === 1;
@@ -1504,7 +1663,7 @@
  }
  const zRow = (r, mx, rec) => {
   const d = r.d, w = d === null ? 0 : Math.max(3, Math.round(Math.abs(d) / mx * 100)), dc = d === null ? "" : d <= 0 ? "neg" : d <= 500 ? "pos" : "big";
-  return '<div class="jl-xr"><span class="jl-zn' + (rec ? " rec" : "") + '">' + zNm(r.n) + '</span><span class="jl-xb' + (d === null ? " none" : "") + '"><span class="' + dc + '" style="width:' + w + '%"></span></span><span class="jl-xt jl-zz">' + (r.t === null ? "--" : fmtSec(r.t)) + '</span><span class="jl-xd ' + dc + '">' + (d === null ? "" : (Math.abs(d) < 5 ? "" : d < 0 ? "-" : "+") + (Math.abs(d) / 1e3).toFixed(2)) + "</span></div>";
+  return '<div class="jl-xr jl-zc" data-nodrag data-z="c' + r.i + '"><span class="jl-zn' + (rec ? " rec" : "") + '">' + zNm(r.n) + '</span><span class="jl-xb' + (d === null ? " none" : "") + '"><span class="' + dc + '" style="width:' + w + '%"></span></span><span class="jl-xt jl-zz">' + (r.t === null ? "--" : fmtSec(r.t)) + '</span><span class="jl-xd ' + dc + '">' + (d === null ? "" : (Math.abs(d) < 5 ? "" : d < 0 ? "-" : "+") + (Math.abs(d) / 1e3).toFixed(2)) + "</span></div>";
  };
  const zIsRec = (g, y, r) => {
   const b = getZB(g, y);
@@ -1546,6 +1705,69 @@
    const tb = b.reduce((p, q) => p + q, 0), B = bestLap(arr);
    h += '<div class="jl-xf"><span><span class="jl-zn rec jl-zl">' + _L("Purple", "Lila") + "</span>" + _L(" = your record for this corner", " = dein Rekord in dieser Kurve") + '</span></div><div class="jl-xf"><span>' + _L("All records combined", "Alle Rekorde zusammen") + "</span><b>" + fmt(tb) + (B && tb < B.t - 50 ? "  (" + fmtS(tb - B.t) + ")" : "") + "</b></div>";
   }
+  return h;
+ }
+ const ZC = 72;
+ function zCols(r, la, k) {
+  const o = [], n = r.z.length, N = la + n;
+  for (let i = 0; i < ZC; i++) {
+   const x = i / (ZC - 1);
+   const m = la / (la + r.n0);
+   let p;
+   if (x < m) p = r.lead - la + x / m * la; else p = r.lead + (x - m) / (1 - m) * (n - 1);
+   const a = Math.max(0, Math.min(r.all.length - 1, Math.floor(p))), b = Math.min(r.all.length - 1, a + 1), f = Math.max(0, Math.min(1, p - a));
+   o.push(r.all[a][k] + (r.all[b][k] - r.all[a][k]) * f);
+  }
+  return o;
+ }
+ function zLine(v, lo, hi, c) {
+  let h = "";
+  const w = 100 / ZC, y = q => Math.max(0, Math.min(100, (q - lo) / (hi - lo) * 100));
+  for (let i = 0; i < ZC; i++) {
+   const a = y(v[i]), b = y(v[Math.min(ZC - 1, i + 1)]), u = Math.min(a, b), H = Math.abs(a - b);
+   h += '<span class="' + c + '" style="left:' + (i * w).toFixed(2) + "%;width:" + (w + .15).toFixed(2) + "%;bottom:" + u.toFixed(1) + "%;height:" + H.toFixed(1) + '%"></span>';
+  }
+  return h;
+ }
+ function zArea(v, c) {
+  let h = "";
+  const w = 100 / ZC;
+  for (let i = 0; i < ZC; i++) if (v[i] >= 1) h += '<span class="' + c + '" style="left:' + (i * w).toFixed(2) + "%;width:" + (w + .15).toFixed(2) + "%;bottom:0;height:" + v[i].toFixed(0) + '%"></span>';
+  return h;
+ }
+ function zoneDetail(g, y, arr, X, i) {
+  const nm = zNames(y), T = getTR(g), nr = l => "#" + (arr.indexOf(l) + 1), o = traceCmp(g, y, arr, X), A = T[X.at] ? zoneTrace(T[X.at], i) : null, B = A && o ? zoneTrace(T[o.at], i) : null, cm = B ? o : null;
+  let h = '<div class="jl-zt"><div class="jl-zb" data-nodrag data-z="zb">' + _L("Back", "Zurück") + '</div><span class="jl-ps"></span><div class="jl-zb" data-nodrag data-z="zn-1">&lt;</div><div class="jl-zb jl-zl2" data-nodrag data-z="zn1">&gt;</div></div>';
+  const d = cm && X.z[i] !== null && cm.z[i] !== null ? X.z[i] - cm.z[i] : null;
+  h += '<div class="jl-xh"><span' + (zIsRec(g, y, {
+   i: i,
+   t: X.z[i]
+  }) ? ' class="jl-rc"' : "") + ">" + zNm(nm[i]) + '</span><b class="' + (d === null ? "" : d <= 0 ? "jl-g1" : "jl-g2") + '">' + (d === null ? "" : fmtS(d)) + "</b></div>";
+  if (!A) return h + '<div class="jl-xs">' + _L("No recording for this lap. The 2 fastest and the last 2 laps are kept.", "Zu dieser Runde gibt es keine Aufzeichnung. Gespeichert werden die 2 schnellsten und die 2 letzten Runden.") + "</div>";
+  h += '<div class="jl-xv"><span>' + nr(X) + " " + fmtSec(X.z[i]) + "</span>" + (cm ? "<i>" + _L("vs", "gegen") + '</i><span class="pbt">' + nr(cm) + " " + fmtSec(cm.z[i]) + "</span>" : "") + "</div>";
+  if (!cm) h += '<div class="jl-xs">' + _L("The comparison starts with your next complete lap", "Ab der nächsten kompletten Runde siehst du hier den Vergleich") + "</div>";
+  const la = Math.min(A.lead, B ? B.lead : 99), n0 = B ? B.z.length : A.z.length;
+  A.n0 = n0;
+  if (B) B.n0 = n0;
+  const mk = (la / (la + n0) * 100).toFixed(2);
+  const c = (r, k) => zCols(r, la, k), va = c(A, 0), vb = B ? c(B, 0) : null, al = va.concat(vb || []);
+  let lo = Math.max(0, Math.floor((Math.min.apply(null, al) - 6) / 10) * 10), hi = Math.ceil((Math.max.apply(null, al) + 6) / 10) * 10;
+  if (hi - lo < 40) hi = lo + 40;
+  const box = (t, q, cl, r) => '<div class="jl-ct"><span>' + t + "</span><span>" + (r || "") + '</span></div><div class="jl-ch ' + cl + '">' + (la ? '<span class="jl-cm" style="left:' + mk + '%"></span>' : "") + q + "</div>";
+  h += box(_L("SPEED", "TEMPO"), (vb ? zLine(vb, lo, hi, "jl-lr") : "") + zLine(va, lo, hi, "jl-lm"), "jl-c1", lo + " - " + hi + " km/h");
+  h += box(_L("THROTTLE", "GAS"), zArea(c(A, 1), "jl-ag") + (B ? zLine(c(B, 1), -2, 104, "jl-lr") : ""), "jl-c2");
+  h += box(_L("BRAKE", "BREMSE"), zArea(c(A, 2), "jl-ab") + (B ? zLine(c(B, 2), -2, 104, "jl-lr") : ""), "jl-c2");
+  const S = r => ({
+   b: brakeAt(r),
+   m: Math.min.apply(null, r.z.map(q => q[0])),
+   e: r.z[r.z.length - 1][0]
+  }), a = S(A), b = B ? S(B) : null, row = (t, v) => '<div class="jl-xf"><span>' + t + "</span><b>" + v + "</b></div>";
+  h += '<div class="jl-cl2"><span class="jl-k1">' + _L("White", "Weiß") + '</span><span class="jl-k3">' + _L("this lap", "diese Runde") + "</span>" + (cm ? '<span class="jl-k2">' + _L("Purple", "Lila") + '</span><span class="jl-k3">' + _L("reference", "Vergleich") + "</span>" : "") + "</div>";
+  if (b && a.b !== null && b.b !== null) {
+   const q = Math.round((a.b - b.b) / 5) * 5;
+   h += row(_L("Brake point", "Bremspunkt"), q === 0 ? _L("same", "gleich") : Math.abs(q) + " m " + (q > 0 ? _L("later", "später") : _L("earlier", "früher")));
+  }
+  h += row(_L("Slowest point", "Langsamste Stelle"), a.m + (b ? " / " + b.m : "") + " km/h") + row(_L("Speed at the end", "Tempo am Ende"), a.e + (b ? " / " + b.e : "") + " km/h");
   return h;
  }
  function attach(root) {
@@ -1590,6 +1812,7 @@
   };
   s.zp = 0;
   s.zpg = 1;
+  s.zd = null;
   s.pg = 0;
   s.sel = null;
   s.lv = 0;
@@ -1665,7 +1888,10 @@
    while (t && t !== s.xp && !(t.getAttribute && t.getAttribute("data-z"))) t = t.parentElement;
    if (!t || t === s.xp) return;
    const z = t.getAttribute("data-z");
-   if (z === "v" || z === "w") me.remember("ztop", z === "w" ? 1 : 0); else if (z === "t0" || z === "t1") {
+   if (/^c\d+$/.test(z)) s.zd = +z.slice(1); else if (z === "zb") s.zd = null; else if (z === "zn-1" || z === "zn1") {
+    const n = ZL[s.y].g.length + 1;
+    s.zd = (s.zd + (z === "zn1" ? 1 : -1) + n) % n;
+   } else if (z === "v" || z === "w") me.remember("ztop", z === "w" ? 1 : 0); else if (z === "t0" || z === "t1") {
     me.remember("ztab", z === "t1" ? 1 : 0);
     s.zp = 0;
    } else if (z === "ord") {
@@ -1675,7 +1901,7 @@
    s.sig = "";
   });
   s.xp.addEventListener("wheel", e => {
-   if (me.recall("ztab", 0) !== 1) return;
+   if (me.recall("ztab", 0) !== 1 || s.zd !== null && s.zd !== undefined) return;
    const n = s.zp + (e.deltaY > 0 ? 1 : -1);
    if (n >= 0 && n < s.zpg) {
     s.zp = n;
@@ -1719,6 +1945,7 @@
    if (n - armed < 3e3) {
     laps = laps.filter(l => carOf(l) !== g);
     save();
+    dropTR(g);
     s.sig = "";
     clr.textContent = _L("Clear", "Leeren");
     armed = 0;
@@ -1782,17 +2009,18 @@
   bar: ".jl-h",
   last: ".jl-g",
   t: [ "RingMate - Rundenzeiten", "RingMate - Lap times" ],
-  r: [ [ "Strecken", "Layouts", "TF, 24h und GP werden automatisch erkannt. Ein Teleport beendet die laufende Runde.", "TF, 24h and GP are detected automatically. A teleport ends the running lap." ], [ "Delta", "Delta", "Zeit gegen deine beste Runde mit diesem Auto auf dieser Strecke.", "Time against your best lap with this car on this layout." ], [ "Klick auf das Delta", "Click the delta", "Lässt die Auswertung offen. Noch ein Klick schließt sie.", "Keeps the analysis open. Click again to close it." ], [ "Runde anklicken", "Click a lap", "Zeigt Sektoren und Kurven dieser Runde. Lila heißt Rekord.", "Shows its sectors and corners. Purple means record." ], [ "Gespeichert", "Saved", "Die letzten 200 Runden je Auto und Strecke, dazu immer die 25 schnellsten.", "The last 200 laps per car and layout, plus always the 25 fastest." ], [ "Kurvenzeiten", "Corner times", "Die beste und die letzten 5 Runden, für die 10 zuletzt gefahrenen Autos. Kurvenrekorde bleiben.", "The best lap and the last 5, for your 10 most recent cars. Corner records stay." ], [ "Leeren", "Clear", "Steckt hinter den drei Punkten. Löscht die Rundenliste, die du gerade siehst.", "Behind the three dots. Deletes the lap list you are looking at." ] ]
+  r: [ [ "Strecken", "Layouts", "TF, 24h und GP werden automatisch erkannt. Ein Teleport beendet die laufende Runde.", "TF, 24h and GP are detected automatically. A teleport ends the running lap." ], [ "Delta", "Delta", "Zeit gegen deine beste Runde mit diesem Auto auf dieser Strecke.", "Time against your best lap with this car on this layout." ], [ "Klick auf das Delta", "Click the delta", "Lässt die Auswertung offen. Noch ein Klick schließt sie.", "Keeps the analysis open. Click again to close it." ], [ "Runde anklicken", "Click a lap", "Zeigt Sektoren und Kurven dieser Runde. Lila heißt Rekord.", "Shows its sectors and corners. Purple means record." ], [ "Gespeichert", "Saved", "Die letzten 200 Runden je Auto und Strecke, dazu immer die 25 schnellsten.", "The last 200 laps per car and layout, plus always the 25 fastest." ], [ "Kurve anklicken", "Click a corner", "Zeigt Tempo, Gas und Bremse gegen deine schnellste andere Runde. Gespeichert werden die 2 schnellsten und die 2 letzten Runden.", "Shows speed, throttle and brake against your fastest other lap. The 2 fastest and the last 2 laps are kept." ], [ "Kurvenzeiten", "Corner times", "Die beste und die letzten 5 Runden, für die 10 zuletzt gefahrenen Autos. Kurvenrekorde bleiben.", "The best lap and the last 5, for your 10 most recent cars. Corner records stay." ], [ "Leeren", "Clear", "Steckt hinter den drei Punkten. Löscht die Rundenliste, die du gerade siehst.", "Behind the three dots. Deletes the lap list you are looking at." ] ]
  };
- function rmHelp(root) {
+ function rmHelp(root, CF) {
   try {
-   const bar = root.querySelector(HELP.bar);
+   const HP = CF || HELP;
+   const bar = root.querySelector(HP.bar);
    if (!bar || bar.querySelector(".rmq")) return;
    const q = document.createElement("div");
    q.className = "rmq";
    q.setAttribute("data-nodrag", "");
    q.textContent = "?";
-   if (HELP.last && bar.querySelector(HELP.last)) bar.insertBefore(q, bar.querySelector(HELP.last)); else bar.appendChild(q);
+   if (HP.last && bar.querySelector(HP.last)) bar.insertBefore(q, bar.querySelector(HP.last)); else bar.appendChild(q);
    const hide = () => {
     const b = document.getElementById("rm-help");
     if (b) b.style.display = "none";
@@ -1806,11 +2034,11 @@
     }
     const k = _lg === "de" ? 0 : 1;
     _L("", "");
-    b.innerHTML = '<div class="rmh-t">' + HELP.t[k] + "</div>" + HELP.r.map(r => '<div class="rmh-r"><div class="rmh-k">' + r[k] + '</div><div class="rmh-v">' + r[k + 2] + "</div></div>").join("");
+    b.innerHTML = '<div class="rmh-t">' + HP.t[k] + "</div>" + HP.r.map(r => '<div class="rmh-r"><div class="rmh-k">' + r[k] + '</div><div class="rmh-v">' + r[k + 2] + "</div></div>").join("");
     b.style.display = "block";
     const place = () => {
      if (b.style.display !== "block") return;
-     const W = window.innerWidth, H = window.innerHeight, r = q.getBoundingClientRect(), w = Math.max(b.offsetWidth, Math.ceil(H * .37)), h = b.offsetHeight > 20 ? b.offsetHeight : Math.round(H * (.03 + .067 * HELP.r.length)), g = Math.round(H * .008);
+     const W = window.innerWidth, H = window.innerHeight, r = q.getBoundingClientRect(), w = Math.max(b.offsetWidth, Math.ceil(H * .37)), h = b.offsetHeight > 20 ? b.offsetHeight : Math.round(H * (.03 + .067 * HP.r.length)), g = Math.round(H * .008);
      const o = [].slice.call(root.querySelectorAll("*")).concat(root).map(e => e.getBoundingClientRect()).filter(e => e.width > 8 && e.height > 8), R = [ Math.min.apply(null, o.map(e => e.left)), Math.min.apply(null, o.map(e => e.top)), Math.max.apply(null, o.map(e => e.right)), Math.max.apply(null, o.map(e => e.bottom)) ];
      let x, y = Math.max(g, Math.min(H - h - g, R[1]));
      if (R[2] + g + w < W - g) x = R[2] + g; else if (R[0] - g - w > g) x = R[0] - g - w; else {
@@ -1861,5 +2089,5 @@
   clearInterval(h.t);
   detach(h.x);
  });
- log("v1.3.0 loaded");
+ log("v1.4.0 loaded");
 })();

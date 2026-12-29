@@ -1,4 +1,4 @@
-// RingMate 1.3.0 - ringmate-hud - Your Nordschleife Co-Driver (Assetto Corsa EVO)
+// RingMate 1.4.0 - ringmate-hud - Your Nordschleife Co-Driver (Assetto Corsa EVO)
 // (c) 2026 Kwaarckmoon. Free to use, see LICENSE. Unofficial, not affiliated with KUNOS Simulazioni.
 (function() {
  "use strict";
@@ -539,6 +539,60 @@
   var c = document.getElementById("chat"), a = document.activeElement;
   if (c && a && c.contains(a)) CK.typed = Date.now();
  });
+ var CB = {
+  el: null,
+  at: 0
+ };
+ function chatBar(c, r, hover) {
+  var now = Date.now(), b = CB.el;
+  if (!b) {
+   b = document.createElement("div");
+   b.id = "rm-chatbar";
+   document.body.appendChild(b);
+   CB.el = b;
+   CB.lg = "";
+  }
+  var lg = getS("lang");
+  if (CB.lg !== lg || !b.firstChild) {
+   CB.lg = lg;
+   b.innerHTML = '<div class="cb-tb"><button type="button" class="cb-b cb-mi">-</button><button type="button" class="cb-b cb-pl">+</button><button type="button" class="cb-b cb-au"></button></div>';
+   var z = function(d) {
+    put("s_chat", Math.max(30, Math.min(150, get("s_chat", defFor("chat")) + d)));
+    applyAll();
+    render();
+   };
+   b.querySelector(".cb-mi").onclick = function() {
+    z(-10);
+   };
+   b.querySelector(".cb-pl").onclick = function() {
+    z(10);
+   };
+   b.querySelector(".cb-au").onclick = function() {
+    put("chatalways", get("chatalways", 0) ? 0 : 1);
+   };
+   if (typeof rmHelp === "function") rmHelp(b, {
+    bar: ".cb-tb",
+    t: [ "RingMate - Chat", "RingMate - Chat" ],
+    r: [ [ "Größe", "Size", "Macht den Chat kleiner oder größer.", "Makes the chat smaller or bigger." ], [ "Immer an", "Always on", "Der Chat bleibt immer sichtbar. Automatisch heißt: Das Spiel blendet ihn ein und aus.", "The chat always stays visible. Automatic means the game shows and hides it." ] ]
+   });
+  }
+  var au = b.querySelector(".cb-au"), t = get("chatalways", 0) === 1 ? _L("Always on", "Immer an") : _L("Automatic", "Automatisch");
+  if (au.textContent !== t) au.textContent = t;
+  var q = b.getBoundingClientRect(), on = CB.on && q.width > 0 && CK.mx >= q.left - 6 && CK.mx <= q.right + 6 && CK.my >= q.top - 6 && CK.my <= q.bottom + 14;
+  if (hover && window.getComputedStyle(c).opacity !== "0" || on) CB.at = now;
+  var show = now - CB.at < 350 && r.width > 0;
+  if (show) {
+   var W = window.innerWidth, H = window.innerHeight, y = r.top > H * .03 ? r.top - H * .027 : r.top + 4;
+   b.style.left = Math.round(r.left) + "px";
+   b.style.width = Math.round(r.width) + "px";
+   b.style.top = Math.round(y) + "px";
+  }
+  if (show !== !!CB.on) {
+   CB.on = show;
+   b.className = show ? "on" : "";
+  }
+  return show && on;
+ }
  function chatKeep() {
   var c = document.getElementById("chat");
   if (!c) return;
@@ -558,7 +612,8 @@
   var on = get("chatkeep", 1) === 1, r = c.getBoundingClientRect(), a = document.activeElement;
   var hover = r.width > 0 && CK.mx >= r.left && CK.mx <= r.right && CK.my >= r.top && CK.my <= r.bottom;
   var focus = !!(a && a !== document.body && c.contains(a) && /INPUT|TEXTAREA/i.test(a.tagName || ""));
-  var keep = on && (hover || focus || Date.now() - CK.typed < 4e3);
+  var bar = chatBar(c, r, hover);
+  var keep = get("chatalways", 0) === 1 || bar || on && (hover || focus || Date.now() - CK.typed < 4e3);
   if (keep !== CK.keep) {
    CK.keep = keep;
    if (keep) {
@@ -604,6 +659,56 @@
   var A = lookGet("bgA") / 100, B = lookGet("brA") / 100, H = Math.min(1, A + .06);
   st.textContent = "#ringmate-laps .jl,#ringmate-laps .jl-x,#ringmate-tyres .jt,#ringmate-dash .jd,#ringmate-corners .jc,#ringmate-gap .jg,#ringmate-spotter:hover .js-box{background-color:rgba(13,17,22," + A.toFixed(2) + ") !important;border-color:rgba(70,82,94," + B.toFixed(2) + ") !important;}" + "#ringmate-laps .jl-h,#ringmate-laps .jl-rot,#ringmate-laps .jl-set{background-color:rgba(22,27,33," + H.toFixed(2) + ") !important;}" + "#ringmate-spotter .js-fr{border-color:rgba(255,255,255," + (.28 * B).toFixed(2) + ") !important;}";
  }
+ var GL = {
+  key: ""
+ };
+ function gameLook() {
+  var st = document.getElementById("rm-gamelook"), on = get("gamelook", 1) === 1;
+  if (!on) {
+   if (st && st.parentNode) st.parentNode.removeChild(st);
+   GL.key = "";
+   soloBar(true);
+   return;
+  }
+  var A = lookGet("bgA") / 100, B = (lookGet("brA") / 100).toFixed(2), K = A + "|" + B;
+  if (st && K === GL.key) return;
+  GL.key = K;
+  if (!st) {
+   st = document.createElement("style");
+   st.id = "rm-gamelook";
+   (document.head || document.body).appendChild(st);
+  }
+  var bg = "rgba(13,17,22," + A.toFixed(2) + ")", bd = "rgba(70,82,94," + B + ")", hd = "rgba(22,27,33," + Math.min(1, A + .06).toFixed(2) + ")", Y = "#ffd23f";
+  st.textContent = [ "#chat{background-color:transparent !important;border-color:transparent !important;}", "#chat .chat{box-sizing:border-box;background-color:" + bg + " !important;border:.06rem solid " + bd + " !important;border-radius:.6rem !important;}", "#chat .hud-widget-focus-indicator{border-radius:.6rem !important;}", "#chat .chat-header{display:block !important;color:transparent !important;font-size:0 !important;overflow:hidden;position:absolute !important;left:.15rem;right:.15rem;top:.15rem;height:1.3rem !important;padding:0 !important;margin:0 !important;border-radius:.5rem .5rem 0 0 !important;background-color:transparent !important;background-image:linear-gradient(to bottom,rgba(13,17,22,1),rgba(13,17,22,0)) !important;pointer-events:none;z-index:3;}", "#chat .chat-header *{display:none !important;}", "#chat .message{border-bottom-width:.05rem !important;border-bottom-color:#2a3139 !important;}", "#chat .message.UINormal>span{color:#8dbdff !important;}", "#chat .message.UINormal .message-body{color:#dfe4ea !important;}", "#chat #input{box-sizing:border-box;height:1.7rem;padding:0 .35rem .3rem !important;}", "#chat #inputMessage{box-sizing:border-box;height:1.4rem !important;padding:0 .45rem !important;background-color:#1b2128 !important;border:.06rem solid #3a4652 !important;border-radius:.35rem !important;color:#eef1f4 !important;}", "#chat #inputMessage:focus{border-color:#1f6feb !important;}", "#mfd .mfd-content>*{box-sizing:border-box;background-color:" + bg + " !important;border:.05rem solid " + bd + " !important;border-bottom-width:0 !important;border-radius:.6rem .6rem 0 0 !important;overflow:hidden;}", "#mfd .mfd-content>ks-mfd-media-player{background-color:transparent !important;border-width:0 !important;}", "#mfd ks-media-player{overflow:hidden;border-radius:.6rem .6rem 0 0 !important;}", "#mfd .media-player-background{box-sizing:border-box;background-color:" + bg + " !important;border:.05rem solid " + bd + " !important;border-bottom-width:0 !important;border-radius:.6rem .6rem 0 0 !important;}", "#mfd .media-player-cover{border-radius:.6rem 0 0 0 !important;}", "#mfd .media-player-artist{color:#8d97a2 !important;}", "#mfd .media-player-time{color:#c7ced6 !important;}", "#mfd .media-player-time-bar{background-color:#2a3139 !important;border-radius:.15rem !important;}", "#mfd .media-player-time-bar-fill{background-color:#8dbdff !important;border-radius:.15rem !important;}", "#mfd .mfd-footer{box-sizing:border-box;background-color:" + hd + " !important;border:.05rem solid " + bd + " !important;border-top-color:#2a3139 !important;border-radius:0 0 .6rem .6rem !important;overflow:hidden;}", "#mfd .mfd-footer.rm-solo{border-top-color:" + bd + " !important;border-radius:.6rem !important;}", "#mfd .mfd-footer .mfd-label{color:#c7ced6 !important;}", "#mfd .mfd-footer .btn{color:#8d97a2 !important;}", "#mfd .mfd-footer .btn.active{color:#8dbdff !important;}", "#mfd .instrumentation>ks-mfd-slider:first-child{background-color:rgba(150,110,240,.2) !important;}", "#mfd ks-mfd-btn{border-bottom-color:transparent !important;}", "#mfd .mfdbtn-body{background-color:#253544 !important;border-color:#3a4652 !important;border-radius:.35rem !important;color:#eef1f4 !important;}", "#currentpoi .poi-item-header{box-sizing:border-box;background-color:" + bg + " !important;border:.05rem solid " + bd + " !important;border-radius:.6rem !important;overflow:hidden;}", "#currentpoi .poi-item-icon{border-radius:.55rem 0 0 .55rem !important;}", "#currentpoi .poi-item-type{color:#8d97a2 !important;}", "#currentpoi .current-poi-interaction{box-sizing:border-box;background-color:" + bg + " !important;border:.05rem solid " + bd + " !important;border-radius:.6rem !important;}", "#currentpoi .current-poi-interaction-button{border-radius:.35rem !important;}", "#mfd #btnGroupModes{background-color:" + hd + " !important;}", "#mfd #btnGroupModes ks-btnbasic{background-color:transparent !important;border-color:transparent !important;color:#8d97a2 !important;}", "#mfd #btnGroupModes ks-btnbasic *{color:#8d97a2 !important;}", "#mfd #btnGroupModes ks-btnbasic.selected{background-color:#1f6feb44 !important;}", "#mfd #btnGroupModes ks-btnbasic.selected *{color:#8dbdff !important;}", "#mfd ks-mfd-slider{border-bottom-color:#2a3139 !important;}", "#mfd .mfd-slider-value{color:" + Y + " !important;}", "#mfd .mfd-slider-suffix{color:#8d97a2 !important;}" ].join("");
+ }
+ function soloBar(off) {
+  var m = document.getElementById("mfd");
+  if (!m) return;
+  var c = m.getElementsByClassName("mfd-content")[0], f = m.getElementsByClassName("mfd-footer")[0];
+  if (!f) return;
+  var open = false;
+  if (c) for (var i = 0; i < c.children.length; i++) {
+   var r = c.children[i].getBoundingClientRect();
+   if (r.width > 1 && r.height > 1) {
+    open = true;
+    break;
+   }
+  }
+  var has = f.classList.contains("rm-solo"), want = !off && !open;
+  if (want === has) return;
+  if (want) f.classList.add("rm-solo"); else f.classList.remove("rm-solo");
+ }
+ setInterval(function() {
+  try {
+   gameLook();
+   if (GL.key) soloBar(false);
+  } catch (e) {
+   if (!GL.err) {
+    GL.err = 1;
+    log("Error: Look " + e);
+   }
+  }
+ }, 300);
  function tog(el, on) {
   if (!el) return;
   var t = on ? _L("ON", "AN") : _L("OFF", "AUS"), c = el.className.replace(/(^|\s)on(?=\s|$)/g, "") + (on ? " on" : "");
@@ -944,6 +1049,7 @@
   tog(ui.gr, get("grid", 0));
   tog(ui.sn, get("snap", 1));
   tog(ui.ck, get("chatkeep", 1));
+  tog(ui.gl, get("gamelook", 1));
   tog(ui.ab, get("autoblink", 1));
   tog(ui.hb, get("autobeam", 1));
   var lv = ui.root.querySelectorAll(".jplv");
@@ -967,7 +1073,7 @@
    closed: false
   };
   ui = s;
-  root.innerHTML = '<div class="jpb"><div class="jph"><span>RingMate</span><button type="button" class="jpx" data-nodrag>x</button></div>' + '<div class="jpsec">' + _L("SIZE", "GRÖSSE") + '</div><div class="jpl"></div>' + '<div class="jpsec">' + _L("PROFILES", "PROFILE") + '</div><div class="jpfr"><button type="button" class="jpn" data-n="1" data-nodrag>1</button><button type="button" class="jpn" data-n="2" data-nodrag>2</button><button type="button" class="jpn" data-n="3" data-nodrag>3</button><span class="jpsp"></span><button type="button" class="jpsv" data-nodrag>' + _L("Save", "Speichern") + '</button><button type="button" class="jpld" data-nodrag>' + _L("Load", "Laden") + '</button></div><div class="jpfs"></div>' + '<div class="jpsec">' + _L("LOOK (ALL RINGMATE APPS)", "AUSSEHEN (ALLE RINGMATE-APPS)") + "</div>" + '<div class="jpr"><span>' + _L("Background", "Hintergrund") + '</span><button type="button" class="jplb" data-d="-10" data-k="bgA" data-nodrag>-</button><b class="jplv" data-k="bgA"></b><button type="button" class="jplb" data-d="10" data-k="bgA" data-nodrag>+</button></div>' + '<div class="jpr"><span>' + _L("Border", "Rahmen") + '</span><button type="button" class="jplb" data-d="-10" data-k="brA" data-nodrag>-</button><b class="jplv" data-k="brA"></b><button type="button" class="jplb" data-d="10" data-k="brA" data-nodrag>+</button></div>' + '<div class="jpsec">' + _L("OPTIONS", "OPTIONEN") + "</div>" + '<div class="jpe"><span>Language / Sprache</span><button type="button" class="jpt on jplg" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Map without flicker", "Karte ohne Blinken") + '</span><button type="button" class="jpt jpmf" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Blind spot display", "Totwinkel-Anzeige") + '</span><button type="button" class="jpt jpbs" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Wrong-way warning", "Geisterfahrer-Warnung") + '</span><button type="button" class="jpt jpww" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Slow car warning", "Warnung langsames Auto") + '</span><button type="button" class="jpt jpsc" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Indicator self-cancels", "Blinker geht selbst aus") + '</span><button type="button" class="jpt jpab" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("High beam auto-dips", "Fernlicht blendet selbst ab") + '</span><button type="button" class="jpt jphb" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Keep chat open (typing/mouse)", "Chat offen beim Tippen/Maus") + '</span><button type="button" class="jpt jpck" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Grid (show centre)", "Raster (Mitte anzeigen)") + '</span><button type="button" class="jpt jpgr" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Snap to centre", "An Mitte einrasten") + '</span><button type="button" class="jpt jpsn" data-nodrag></button></div>' + '<div class="jps">' + _L("Language changes after a few seconds.", "Sprache wechselt nach ein paar Sekunden.") + "</div></div>";
+  root.innerHTML = '<div class="jpb"><div class="jph"><span>RingMate</span><button type="button" class="jpx" data-nodrag>x</button></div>' + '<div class="jpsec">' + _L("SIZE", "GRÖSSE") + '</div><div class="jpl"></div>' + '<div class="jpsec">' + _L("PROFILES", "PROFILE") + '</div><div class="jpfr"><button type="button" class="jpn" data-n="1" data-nodrag>1</button><button type="button" class="jpn" data-n="2" data-nodrag>2</button><button type="button" class="jpn" data-n="3" data-nodrag>3</button><span class="jpsp"></span><button type="button" class="jpsv" data-nodrag>' + _L("Save", "Speichern") + '</button><button type="button" class="jpld" data-nodrag>' + _L("Load", "Laden") + '</button></div><div class="jpfs"></div>' + '<div class="jpsec">' + _L("LOOK (ALL RINGMATE APPS)", "AUSSEHEN (ALLE RINGMATE-APPS)") + "</div>" + '<div class="jpr"><span>' + _L("Background", "Hintergrund") + '</span><button type="button" class="jplb" data-d="-10" data-k="bgA" data-nodrag>-</button><b class="jplv" data-k="bgA"></b><button type="button" class="jplb" data-d="10" data-k="bgA" data-nodrag>+</button></div>' + '<div class="jpr"><span>' + _L("Border", "Rahmen") + '</span><button type="button" class="jplb" data-d="-10" data-k="brA" data-nodrag>-</button><b class="jplv" data-k="brA"></b><button type="button" class="jplb" data-d="10" data-k="brA" data-nodrag>+</button></div>' + '<div class="jpe"><span>' + _L("Also chat, multi display", "Auch für Chat, Multi-Display") + '</span><button type="button" class="jpt jpgl" data-nodrag></button></div>' + '<div class="jpsec">' + _L("OPTIONS", "OPTIONEN") + "</div>" + '<div class="jpe"><span>Language / Sprache</span><button type="button" class="jpt on jplg" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Map without flicker", "Karte ohne Blinken") + '</span><button type="button" class="jpt jpmf" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Blind spot display", "Totwinkel-Anzeige") + '</span><button type="button" class="jpt jpbs" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Wrong-way warning", "Geisterfahrer-Warnung") + '</span><button type="button" class="jpt jpww" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Slow car warning", "Warnung langsames Auto") + '</span><button type="button" class="jpt jpsc" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Indicator self-cancels", "Blinker geht selbst aus") + '</span><button type="button" class="jpt jpab" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("High beam auto-dips", "Fernlicht blendet selbst ab") + '</span><button type="button" class="jpt jphb" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Keep chat open (typing/mouse)", "Chat offen beim Tippen/Maus") + '</span><button type="button" class="jpt jpck" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Grid (show centre)", "Raster (Mitte anzeigen)") + '</span><button type="button" class="jpt jpgr" data-nodrag></button></div>' + '<div class="jpe"><span>' + _L("Snap to centre", "An Mitte einrasten") + '</span><button type="button" class="jpt jpsn" data-nodrag></button></div>' + '<div class="jps">' + _L("Language changes after a few seconds.", "Sprache wechselt nach ein paar Sekunden.") + "</div></div>";
   var lb = root.querySelectorAll(".jplb");
   for (var li = 0; li < lb.length; li++) {
    lb[li].onclick = function() {
@@ -1007,6 +1113,12 @@
   s.ck = root.querySelector(".jpck");
   s.ck.onclick = function() {
    put("chatkeep", get("chatkeep", 1) ? 0 : 1);
+   render();
+  };
+  s.gl = root.querySelector(".jpgl");
+  s.gl.onclick = function() {
+   put("gamelook", get("gamelook", 1) ? 0 : 1);
+   gameLook();
    render();
   };
   s.sn = root.querySelector(".jpsn");
@@ -1074,17 +1186,18 @@
   bar: ".jph",
   last: ".jpx",
   t: [ "RingMate - Einstellungen", "RingMate - Settings" ],
-  r: [ [ "Größe", "Size", "Karte, Chat, Tacho und andere Anzeigen vom Spiel größer oder kleiner machen.", "Make the map, chat, speedo and other game HUD elements bigger or smaller." ], [ "Profile", "Profiles", "3 Plätze für Größe und Position aller Fenster. Erst die Nummer wählen, dann Speichern oder Laden.", "3 slots for size and position of all windows. Pick a number, then Save or Load." ], [ "Aussehen", "Look", "Hintergrund und Rahmen gelten für alle RingMate-Fenster zusammen.", "Background and border apply to all RingMate windows." ], [ "Optionen", "Options", "Alles wird sofort gespeichert. Die Sprache wechselt nach ein paar Sekunden.", "Everything is saved right away. The language changes after a few seconds." ] ]
+  r: [ [ "Größe", "Size", "Karte, Chat, Tacho und andere Anzeigen vom Spiel größer oder kleiner machen.", "Make the map, chat, speedo and other game HUD elements bigger or smaller." ], [ "Profile", "Profiles", "3 Plätze für Größe und Position aller Fenster. Erst die Nummer wählen, dann Speichern oder Laden.", "3 slots for size and position of all windows. Pick a number, then Save or Load." ], [ "Aussehen", "Look", "Hintergrund und Rahmen gelten für alle RingMate-Fenster. Auf Wunsch auch für Chat, Multi-Display und das Orts-Fenster vom Spiel.", "Background and border apply to all RingMate windows. If you like, also to the game chat, multi display and location window." ], [ "Optionen", "Options", "Alles wird sofort gespeichert. Die Sprache wechselt nach ein paar Sekunden.", "Everything is saved right away. The language changes after a few seconds." ] ]
  };
- function rmHelp(root) {
+ function rmHelp(root, CF) {
   try {
-   const bar = root.querySelector(HELP.bar);
+   const HP = CF || HELP;
+   const bar = root.querySelector(HP.bar);
    if (!bar || bar.querySelector(".rmq")) return;
    const q = document.createElement("div");
    q.className = "rmq";
    q.setAttribute("data-nodrag", "");
    q.textContent = "?";
-   if (HELP.last && bar.querySelector(HELP.last)) bar.insertBefore(q, bar.querySelector(HELP.last)); else bar.appendChild(q);
+   if (HP.last && bar.querySelector(HP.last)) bar.insertBefore(q, bar.querySelector(HP.last)); else bar.appendChild(q);
    const hide = () => {
     const b = document.getElementById("rm-help");
     if (b) b.style.display = "none";
@@ -1098,11 +1211,11 @@
     }
     const k = _lg === "de" ? 0 : 1;
     _L("", "");
-    b.innerHTML = '<div class="rmh-t">' + HELP.t[k] + "</div>" + HELP.r.map(r => '<div class="rmh-r"><div class="rmh-k">' + r[k] + '</div><div class="rmh-v">' + r[k + 2] + "</div></div>").join("");
+    b.innerHTML = '<div class="rmh-t">' + HP.t[k] + "</div>" + HP.r.map(r => '<div class="rmh-r"><div class="rmh-k">' + r[k] + '</div><div class="rmh-v">' + r[k + 2] + "</div></div>").join("");
     b.style.display = "block";
     const place = () => {
      if (b.style.display !== "block") return;
-     const W = window.innerWidth, H = window.innerHeight, r = q.getBoundingClientRect(), w = Math.max(b.offsetWidth, Math.ceil(H * .37)), h = b.offsetHeight > 20 ? b.offsetHeight : Math.round(H * (.03 + .067 * HELP.r.length)), g = Math.round(H * .008);
+     const W = window.innerWidth, H = window.innerHeight, r = q.getBoundingClientRect(), w = Math.max(b.offsetWidth, Math.ceil(H * .37)), h = b.offsetHeight > 20 ? b.offsetHeight : Math.round(H * (.03 + .067 * HP.r.length)), g = Math.round(H * .008);
      const o = [].slice.call(root.querySelectorAll("*")).concat(root).map(e => e.getBoundingClientRect()).filter(e => e.width > 8 && e.height > 8), R = [ Math.min.apply(null, o.map(e => e.left)), Math.min.apply(null, o.map(e => e.top)), Math.max.apply(null, o.map(e => e.right)), Math.max.apply(null, o.map(e => e.bottom)) ];
      let x, y = Math.max(g, Math.min(H - h - g, R[1]));
      if (R[2] + g + w < W - g) x = R[2] + g; else if (R[0] - g - w > g) x = R[0] - g - w; else {
@@ -1158,6 +1271,7 @@
  } catch (e) {}
  try {
   lookApply();
+  gameLook();
  } catch (e) {}
- log("v1.3.0 loaded");
+ log("v1.4.0 loaded");
 })();

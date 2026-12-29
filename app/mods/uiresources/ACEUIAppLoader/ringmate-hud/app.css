@@ -27,6 +27,14 @@
 #ringmate-hud .jpt.on{background-color:#3ddc8433;color:#7eeab0;}
 #ringmate-hud .jps{margin:.5em .7em 0;font-size:.62em;color:#7d8893;}
 
+#rm-chatbar{position:fixed;z-index:9000;visibility:hidden;opacity:0;transition:opacity .15s;font-size:16px;pointer-events:none;}
+#rm-chatbar.on{visibility:visible;opacity:1;}
+#rm-chatbar .cb-tb{display:flex;flex-direction:row;justify-content:flex-end;padding-bottom:.5em;}
+#rm-chatbar .cb-b{height:1.4em;min-width:1.6em;margin-left:.25em;padding:0 .45em;font-size:.95em;font-weight:bold;border:0;border-radius:.3em;background-color:#253544;color:#c7ced6;cursor:pointer;pointer-events:auto;}
+#rm-chatbar .cb-b:hover{background-color:#34424d;}
+#rm-chatbar .rmq{display:flex;align-items:center;justify-content:center;width:1.4em;height:1.4em;margin-left:.25em;font-size:1em;font-weight:bold;border-radius:50%;background-color:#1f6feb55;color:#cfe3ff;flex:0 0 auto;pointer-events:auto;}
+#rm-chatbar .rmq:hover{background-color:#1f6feb;color:#ffffff;}
+
 #ringmate-hud .rmq{display:flex;align-items:center;justify-content:center;width:1.4em;height:1.4em;margin-left:.25em;font-size:.8em;font-weight:bold;border-radius:50%;background-color:#1f6feb55;color:#cfe3ff;flex:0 0 auto;}
 #ringmate-hud .rmq:hover{background-color:#1f6feb;color:#ffffff;}
 #rm-help{position:fixed;display:none;z-index:99999;width:37vh;box-sizing:border-box;padding:1.1vh 1.3vh;font-size:1.3vh;line-height:1.35;background-color:#0d1116;opacity:1;border:1px solid #3a4652;border-radius:.7vh;color:#dfe4ea;pointer-events:none;}

@@ -1,4 +1,4 @@
-// RingMate 1.3.0 - ringmate-damage - Your Nordschleife Co-Driver (Assetto Corsa EVO)
+// RingMate 1.4.0 - ringmate-damage - Your Nordschleife Co-Driver (Assetto Corsa EVO)
 // (c) 2026 Kwaarckmoon. Free to use, see LICENSE. Unofficial, not affiliated with KUNOS Simulazioni.
 (function() {
  "use strict";
@@ -286,15 +286,16 @@
   t: [ "RingMate - Schaden", "RingMate - Damage" ],
   r: [ [ "Farbe", "Colour", "Gelb ist wenig Schaden, Orange mittel, Rot schwer. Die Zahl oben ist der schlimmste Wert.", "Yellow is light damage, orange medium, red heavy. The number on top is the worst value." ], [ "Immer an / Nur bei Schaden", "Always on / Only when damaged", "Klick auf den Knopf, um zu wechseln.", "Click the button to switch." ], [ "Gespeichert", "Saved", "Nur Platz, Größe und dieser Modus.", "Only position, size and this mode." ] ]
  };
- function rmHelp(root) {
+ function rmHelp(root, CF) {
   try {
-   const bar = root.querySelector(HELP.bar);
+   const HP = CF || HELP;
+   const bar = root.querySelector(HP.bar);
    if (!bar || bar.querySelector(".rmq")) return;
    const q = document.createElement("div");
    q.className = "rmq";
    q.setAttribute("data-nodrag", "");
    q.textContent = "?";
-   if (HELP.last && bar.querySelector(HELP.last)) bar.insertBefore(q, bar.querySelector(HELP.last)); else bar.appendChild(q);
+   if (HP.last && bar.querySelector(HP.last)) bar.insertBefore(q, bar.querySelector(HP.last)); else bar.appendChild(q);
    const hide = () => {
     const b = document.getElementById("rm-help");
     if (b) b.style.display = "none";
@@ -308,11 +309,11 @@
     }
     const k = _lg === "de" ? 0 : 1;
     _L("", "");
-    b.innerHTML = '<div class="rmh-t">' + HELP.t[k] + "</div>" + HELP.r.map(r => '<div class="rmh-r"><div class="rmh-k">' + r[k] + '</div><div class="rmh-v">' + r[k + 2] + "</div></div>").join("");
+    b.innerHTML = '<div class="rmh-t">' + HP.t[k] + "</div>" + HP.r.map(r => '<div class="rmh-r"><div class="rmh-k">' + r[k] + '</div><div class="rmh-v">' + r[k + 2] + "</div></div>").join("");
     b.style.display = "block";
     const place = () => {
      if (b.style.display !== "block") return;
-     const W = window.innerWidth, H = window.innerHeight, r = q.getBoundingClientRect(), w = Math.max(b.offsetWidth, Math.ceil(H * .37)), h = b.offsetHeight > 20 ? b.offsetHeight : Math.round(H * (.03 + .067 * HELP.r.length)), g = Math.round(H * .008);
+     const W = window.innerWidth, H = window.innerHeight, r = q.getBoundingClientRect(), w = Math.max(b.offsetWidth, Math.ceil(H * .37)), h = b.offsetHeight > 20 ? b.offsetHeight : Math.round(H * (.03 + .067 * HP.r.length)), g = Math.round(H * .008);
      const o = [].slice.call(root.querySelectorAll("*")).concat(root).map(e => e.getBoundingClientRect()).filter(e => e.width > 8 && e.height > 8), R = [ Math.min.apply(null, o.map(e => e.left)), Math.min.apply(null, o.map(e => e.top)), Math.max.apply(null, o.map(e => e.right)), Math.max.apply(null, o.map(e => e.bottom)) ];
      let x, y = Math.max(g, Math.min(H - h - g, R[1]));
      if (R[2] + g + w < W - g) x = R[2] + g; else if (R[0] - g - w > g) x = R[0] - g - w; else {
@@ -363,5 +364,5 @@
   clearInterval(h.t);
   detach(h.x);
  });
- log("v1.3.0 loaded");
+ log("v1.4.0 loaded");
 })();

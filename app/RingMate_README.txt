@@ -1,4 +1,4 @@
-﻿RingMate 1.3.0
+﻿RingMate 1.4.0
 Your Nordschleife Co-Driver
 Know every corner. Beat every lap.
 For Assetto Corsa EVO
@@ -35,9 +35,12 @@ GOOD TO KNOW
 - Help: hover the ? in the bar of any window.
 - Live delta and sectors start with your second complete lap.
 - TF, 24h and the GP track are detected automatically. A GP lap runs from
-  start/finish to start/finish. A teleport ends the running lap.
+  start/finish to start/finish. A teleport to the garage ends the running lap,
+  a reset back onto the track does not: the clock just keeps running.
 - Corners: hover the lap window and open "Corners" to see where you lost or
   gained time. Click the delta to keep it open. Purple = your record there.
+- Click a corner to see speed, throttle and brake against your fastest other lap.
+  Needs two new laps, older laps have no recording.
 - Lap history: hover the lap window, page through all your laps, sort them by
   newest or fastest, and click a lap to see its sectors and corners.
 - Slow car warning: shows cars that stand or crawl on the track ahead of you.
@@ -48,9 +51,13 @@ GOOD TO KNOW
   Your button always wins.
 - Everything stays on your PC. RingMate sends no data anywhere.
 
+- Game chat, multi display and location window use the RingMate look. To switch it
+  off: RingMate panel > Look > Also chat, multi display.
+- Game chat: hover it for a small bar with size and Always on.
+
 QUESTIONS OR BUGS
 Please use the Discussion tab, not a review, so I can help you quickly:
-https://www.overtake.gg/downloads/ringmate-%E2%80%93-see-whats-behind-the-next-corner.90129/
+https://www.overtake.gg/downloads/ringmate-%E2%80%93-your-nordschleife-co-driver.90129/
 
 UNINSTALL
 Delete the ringmate and ringmate-* folders in mods\uiresources\ACEUIAppLoader and the

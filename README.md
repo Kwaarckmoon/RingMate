@@ -22,6 +22,12 @@ Every corner by name after your lap: what you lost, what you gained and your rec
 
 ![corner times](images/corner-times.webp)
 
+## Click a corner, see why
+
+Speed, throttle and brake against your fastest other lap: where you braked later, how much speed you carried and how fast you came out.
+
+![click a corner](images/click-a-corner.webp)
+
 ## The GP track, timed
 
 Laps, sectors and live delta from start/finish to start/finish.
@@ -76,6 +82,12 @@ Indicators cancel by themselves too, like in a real car.
 
 ![damage](images/damage.webp)
 
+## One look for everything
+
+The game chat, the multi display and the location window match your RingMate windows. One click turns it off again.
+
+![one look](images/one-look.webp)
+
 ## Everything on or off
 
 Resize the HUD, save 3 profiles, switch off what you don't need. English and German.
@@ -85,6 +97,7 @@ Resize the HUD, save 3 profiles, switch off what you don't need. English and Ger
 ## Features
 
 - **Where did I lose time?**: every corner by name after your lap, with the time you lost or gained and your record for each one
+- **Click a corner**: speed, throttle and brake against your fastest other lap, with brake point, slowest point and speed at the end
 - **Three layouts**: Touristenfahrten, the full 24h layout and the GP track, detected automatically, each with five sectors
 - **Live delta**: against your best lap, with a separate list for every car
 - **Lap history**: page through all your laps, sort by newest or fastest, and click one to see its sectors and corners
@@ -95,13 +108,14 @@ Resize the HUD, save 3 profiles, switch off what you don't need. English and Ger
 - **Self-cancelling indicators**: like in a real car
 - **Blind spot display**: just a light, orange when a car gets close and red when it is next to you
 - **Dash, tyres and brakes, damage, gap to the car behind**
+- **One look for everything**: game chat, multi display and location window match your RingMate windows, one switch turns it off. The chat can stay always on
 - **HUD settings**: resize the game's HUD, save 3 profiles, map without flicker
 - **Help**: hover the ? in any window. English and German
 
 ## Requirements
 
 - Assetto Corsa EVO 0.10.2
-- [ACE UI App Loader 0.29.1 or newer](https://github.com/dreasgrech/ACEUIAppLoader) (0.30.0 recommended), by Andreas Grech (free).
+- [ACE UI App Loader 0.29.1 or newer](https://github.com/dreasgrech/ACEUIAppLoader) (0.31.0 recommended), by Andreas Grech (free).
 
 Without it, RingMate will not show up in game.
 
@@ -117,6 +131,7 @@ Without it, RingMate will not show up in game.
 - Titles and buttons only show while your mouse is over a window. Drag a window to move it
 - Live delta and sectors start with your second complete lap
 - Corner times are kept for your best lap and the last 5, for your 10 most recent cars. Lap times and corner records stay
+- Speed, throttle and brake are recorded from 1.4.0 on, for your 2 fastest and your last 2 laps
 - High beam: switch it on once yourself, RingMate does the rest
 - German: RingMate panel > Language / Sprache > DE
 - Your data stays on your PC
