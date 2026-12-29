@@ -1,0 +1,16 @@
+{
+  "title": "RingMate",
+  "apps": [
+    "ringmate-corners",
+    "ringmate-damage",
+    "ringmate-dash",
+    "ringmate-gap",
+    "ringmate-hud",
+    "ringmate-laps",
+    "ringmate-spotter",
+    "ringmate-tyres"
+  ],
+  "pages": [
+    "none"
+  ]
+}

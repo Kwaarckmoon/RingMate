@@ -1,0 +1,15 @@
+{
+  "name": "ringmate-corners",
+  "title": "RingMate - Corner names",
+  "version": "1.3.0",
+  "pages": [
+    "hud.html"
+  ],
+  "scripts": [
+    "app.js"
+  ],
+  "styles": [
+    "app.css"
+  ],
+  "files": []
+}

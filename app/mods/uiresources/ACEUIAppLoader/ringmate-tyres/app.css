@@ -1,0 +1,39 @@
+#ringmate-tyres{position:absolute;left:62%;top:74%;pointer-events:auto;font-size:16px;color:#eef1f4;}
+#ringmate-tyres .jt{position:relative;width:12.5em;box-sizing:border-box;background-color:rgba(13,17,22,.86);border:1px solid #2a3139;border-radius:.6em;padding:.5em .6em .6em;}
+#ringmate-tyres .jt.f1{border-radius:.8em .8em 1.3em 1.3em;}
+#ringmate-tyres .jt-tb{position:absolute;right:.35em;top:-1.6em;display:flex;flex-direction:row;opacity:.45;}
+#ringmate-tyres:hover .jt-tb{opacity:1;}
+#ringmate-tyres .jt-b{height:1.4em;min-width:1.6em;margin-left:.25em;padding:0 .45em;font-size:.8em;font-weight:bold;border:0;border-radius:.3em;background-color:#253544;color:#c7ced6;cursor:pointer;}
+#ringmate-tyres .jt-h{display:flex;flex-direction:row;align-items:center;justify-content:space-between;font-size:.7em;color:#8d97a2;margin-bottom:.35em;}
+#ringmate-tyres .jt-cmp{display:flex;align-items:center;justify-content:center;width:1.6em;height:1.6em;border-radius:50%;border:.18em solid #ff4a5f;font-weight:900;color:#eef1f4;font-size:1.05em;}
+#ringmate-tyres .jt.gt3 .jt-cmp{border-radius:.3em;border-width:.12em;width:auto;min-width:1.6em;padding:0 .3em;}
+#ringmate-tyres .jt-g{position:relative;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:space-between;}
+#ringmate-tyres .jt-t{width:48.5%;margin-bottom:.35em;display:flex;flex-direction:column;align-items:center;}
+#ringmate-tyres .jt-s{display:flex;flex-direction:row;width:100%;height:2.2em;border-radius:.35em;overflow:hidden;background-color:#1b2128;}
+#ringmate-tyres .jt.f1 .jt-s{border-radius:.9em;}
+#ringmate-tyres .jt-z{flex:1 1 0;background-color:#262d35;}
+#ringmate-tyres .jt-z.c{flex:1.2 1 0;}
+#ringmate-tyres .jt-v{position:relative;margin-top:-1.85em;height:1.6em;font-size:1.05em;font-weight:900;color:#fff;text-shadow:0 0 .2em #000,0 0 .35em #000,0 .05em .1em #000;}
+#ringmate-tyres .jt-p{font-size:.78em;font-weight:bold;color:#c7ced6;margin-top:.3em;}
+#ringmate-tyres .jt-bw{display:flex;flex-direction:row;align-items:center;margin-bottom:.25em;}
+#ringmate-tyres .jt-br{font-size:.78em;font-weight:bold;color:#c7ced6;}
+#ringmate-tyres .jt-bi{position:relative;width:.75em;height:.75em;margin-right:.3em;border:.14em solid #c7ced6;border-radius:50%;box-sizing:border-box;}
+#ringmate-tyres .jt-bc{position:absolute;right:-.3em;top:.1em;width:.22em;height:.35em;border-radius:.08em;background-color:#c7ced6;}
+#ringmate-tyres .jt-sw{position:relative;width:100%;}
+#ringmate-tyres .jt-fx{position:absolute;left:0;top:0;right:0;bottom:0;border:.15em solid #ff4a5f;border-radius:.35em;box-sizing:border-box;box-shadow:0 0 .45em .2em rgba(255,74,95,.85);opacity:0;transition:opacity .25s ease-out;}
+#ringmate-tyres .jt.f1 .jt-fx{border-radius:.9em;}
+#ringmate-tyres .jt-t.c-sp .jt-fx{border-color:#ffb340;box-shadow:0 0 .45em .2em rgba(255,179,64,.85);}
+#ringmate-tyres .jt-t.fl .jt-fx{opacity:.8;transition:none;}
+
+#ringmate-tyres .jt-tb{opacity:0;padding-bottom:.55em;transition:opacity .15s;}
+#ringmate-tyres:hover .jt-tb{opacity:1;}
+#ringmate-tyres .jt-h span:first-child{opacity:0;transition:opacity .15s;}
+#ringmate-tyres:hover .jt-h span:first-child{opacity:1;}
+
+#ringmate-tyres .rmq{display:flex;align-items:center;justify-content:center;width:1.4em;height:1.4em;margin-left:.25em;font-size:.8em;font-weight:bold;border-radius:50%;background-color:#1f6feb55;color:#cfe3ff;flex:0 0 auto;}
+#ringmate-tyres .rmq:hover{background-color:#1f6feb;color:#ffffff;}
+#rm-help{position:fixed;display:none;z-index:99999;width:37vh;box-sizing:border-box;padding:1.1vh 1.3vh;font-size:1.3vh;line-height:1.35;background-color:#0d1116;opacity:1;border:1px solid #3a4652;border-radius:.7vh;color:#dfe4ea;pointer-events:none;}
+#rm-help .rmh-t{font-size:1.1em;font-weight:bold;color:#ffffff;margin-bottom:.5em;}
+#rm-help .rmh-r{margin-top:.45em;}
+#rm-help .rmh-k{font-weight:bold;color:#8dbdff;}
+#rm-help .rmh-v{color:#c7ced6;}

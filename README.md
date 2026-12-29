@@ -1,4 +1,4 @@
-# RingMate – Your Nordschleife co-driver
+# RingMate – Your Nordschleife Co-Driver
 
 *Know every corner. Beat every lap.*
 
@@ -15,6 +15,24 @@ Move it, resize it: drag every window wherever you want.
 ![overview](images/overview.webp)
 
 Composite image, all apps shown at once.
+
+## Where did I lose time?
+
+Every corner by name after your lap: what you lost, what you gained and your record for each one.
+
+![corner times](images/corner-times.webp)
+
+## The GP track, timed
+
+Laps, sectors and live delta from start/finish to start/finish.
+
+![GP track](images/gp-track.webp)
+
+## Corner names with height
+
+The corner you are in, the next one and how far away it is, plus the gradient ahead and your altitude.
+
+![corner names and height](images/corner-names-height.webp)
 
 ## The full 24h layout, timed
 
@@ -66,17 +84,19 @@ Resize the HUD, save 3 profiles, switch off what you don't need. English and Ger
 
 ## Features
 
-- Full 24h layout, timed: GP track plus Nordschleife, detected automatically, with five sectors and a comparison to your best lap
-- Live delta: Touristenfahrten laps are timed as well, with a separate list for every car
-- Lap history: page through all your laps, sort by newest or fastest, and click one to see its sectors
-- Wrong-way warning: alerts you to cars coming at you on track, with distance
-- Slow car warning: tells you when a car is stopped or crawling on the track ahead, with distance
-- Corner names: shows the section you are in, plus the next one and how far away it is, for the whole Nordschleife and the GP track
-- Auto high beam: dips for other cars and comes back on by itself. Your button always wins
-- Self-cancelling indicators: like in a real car
-- Blind spot display: just a light, orange when a car gets close and red when it's next to you
-- Dash, tyres and brakes, damage, gap to the car behind
-- HUD settings: resize the game's HUD, save 3 profiles, map without flicker
+- **Where did I lose time?**: every corner by name after your lap, with the time you lost or gained and your record for each one
+- **Three layouts**: Touristenfahrten, the full 24h layout and the GP track, detected automatically, each with five sectors
+- **Live delta**: against your best lap, with a separate list for every car
+- **Lap history**: page through all your laps, sort by newest or fastest, and click one to see its sectors and corners
+- **Corner names + height**: the corner you are in, the next one and how far away it is, plus the gradient ahead and your altitude
+- **Wrong-way warning**: alerts you to cars coming at you on track, with distance
+- **Slow car warning**: tells you when a car is stopped or crawling on the track ahead, with distance
+- **Auto high beam**: dips for other cars and comes back on by itself. Your button always wins
+- **Self-cancelling indicators**: like in a real car
+- **Blind spot display**: just a light, orange when a car gets close and red when it is next to you
+- **Dash, tyres and brakes, damage, gap to the car behind**
+- **HUD settings**: resize the game's HUD, save 3 profiles, map without flicker
+- **Help**: hover the ? in any window. English and German
 
 ## Requirements
 
@@ -89,23 +109,28 @@ Without it, RingMate will not show up in game.
 
 1. Install ACEUIAppLoader.
 2. Close the game.
-3. Extract the ZIP into `C:\Users\<you>\Saved Games\ACE`.
+3. Download the ZIP from the [latest release](https://github.com/Kwaarckmoon/RingMate/releases/latest) and extract it into `C:\Users\<you>\Saved Games\ACE`.
 4. Start the game and drive. Turn each app on or off: move your mouse to the right edge of the screen while driving, or go to Settings > Gameplay > UI APPS.
 
 ## Good to know
 
-- Sizes, profiles, language and options: open RingMate - HUD settings in the APPS list. Everything is saved right away, so you can close it again.
-- Live delta and sectors start with your second complete lap.
-- High beam: switch it on once yourself, RingMate does the rest.
-- German: RingMate panel > Language / Sprache > DE, then teleport once.
-- Your data stays on your PC.
-- Updating? If the Corner names window is missing in the app bar, restart the game once.
+- Titles and buttons only show while your mouse is over a window. Drag a window to move it
+- Live delta and sectors start with your second complete lap
+- Corner times are kept for your best lap and the last 5, for your 10 most recent cars. Lap times and corner records stay
+- High beam: switch it on once yourself, RingMate does the rest
+- German: RingMate panel > Language / Sprache > DE
+- Your data stays on your PC
+- Updating? Just overwrite the old files. Lap times and settings are kept
 
 ## Thanks
 
 A big thank you to Andreas Grech for his ACE UI App Loader. RingMate wouldn't exist without it. If you like it, leave him a rating!
 
 Got an idea or found a bug? Tell me, I'm happy to read them all!
+
+## Code
+
+The folder [app](app) holds exactly what is in the ZIP, so you can read how everything works.
 
 ## Future of RingMate
 

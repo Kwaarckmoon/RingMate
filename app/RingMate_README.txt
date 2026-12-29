@@ -1,0 +1,72 @@
+﻿RingMate 1.3.0
+Your Nordschleife Co-Driver
+Know every corner. Beat every lap.
+For Assetto Corsa EVO
+Made for game version 0.10.2
+
+YOU NEED THIS FIRST
+ACE UI App Loader 0.29.1 or newer by Andreas Grech (free)
+https://www.overtake.gg/downloads/ace-ui-app-loader-running-custom-ui-apps-in-evo.86867/
+Use the ZIP without "-alternate" in its name.
+Without the loader, RingMate will not show up in game.
+
+INSTALL
+1. Close the game.
+2. Extract this ZIP into:  C:\Users\<you>\Saved Games\ACE
+   Merge the folders "mods" and "Video" with the ones already there.
+3. Start the game and drive. Move your mouse to the right edge of the screen:
+   a bar opens, there you can turn each app on or off.
+   Or in the game menu: Settings > Gameplay > UI APPS.
+
+UPDATE
+Same as install, just overwrite the old files. Lap times and settings are kept.
+
+NOTHING SHOWS UP?
+- Is the loader installed?
+- Did your unzip tool create an extra folder? This path must exist:
+  Saved Games\ACE\mods\uiresources\ACEUIAppLoader\ringmate-hud
+- Are the 8 ACEUIAppLoader-ringmate-* files in Saved Games\ACE\Video?
+  They are empty on purpose, the loader only needs their names.
+
+GOOD TO KNOW
+- Titles and buttons only show while your mouse is over a window.
+- Move a window: drag it. Size: small - / + above the window.
+- Blind spot: only the light shows. Hover where it sits to move it.
+- Help: hover the ? in the bar of any window.
+- Live delta and sectors start with your second complete lap.
+- TF, 24h and the GP track are detected automatically. A GP lap runs from
+  start/finish to start/finish. A teleport ends the running lap.
+- Corners: hover the lap window and open "Corners" to see where you lost or
+  gained time. Click the delta to keep it open. Purple = your record there.
+- Lap history: hover the lap window, page through all your laps, sort them by
+  newest or fastest, and click a lap to see its sectors and corners.
+- Slow car warning: shows cars that stand or crawl on the track ahead of you.
+- Corner names: shows the section you are in and the next one with its distance.
+  Height shows the gradient of the next 60 m and your altitude.
+  Hover the window to turn either one off.
+- High beam: switch it on once yourself, RingMate does the rest.
+  Your button always wins.
+- Everything stays on your PC. RingMate sends no data anywhere.
+
+QUESTIONS OR BUGS
+Please use the Discussion tab, not a review, so I can help you quickly:
+https://www.overtake.gg/downloads/ringmate-%E2%80%93-see-whats-behind-the-next-corner.90129/
+
+UNINSTALL
+Delete the ringmate and ringmate-* folders in mods\uiresources\ACEUIAppLoader and the
+ACEUIAppLoader-ringmate* files in Video.
+
+----------------------------------------------------------------------
+DEUTSCH
+1. Zuerst den ACE UI App Loader installieren (Link oben), die ZIP ohne "-alternate".
+2. Spiel schliessen, diese ZIP nach  C:\Users\<du>\Saved Games\ACE  entpacken.
+3. Im Spiel die Maus an den rechten Bildschirmrand: In der Leiste, die aufgeht,
+   jede App einzeln an oder aus. Oder im Menue: Einstellungen > Gameplay > UI APPS.
+4. Sprache: im RingMate-Fenster auf DE stellen.
+Knoepfe und Titel erscheinen erst, wenn die Maus ueber dem Fenster ist.
+Hilfe: Maus auf das ? in der Leiste jedes Fensters.
+Update: einfach drueberkopieren, Rundenzeiten und Einstellungen bleiben.
+
+Thanks to Andreas Grech for ACE UI App Loader.
+(c) 2026 Kwaarckmoon. Free to use, please do not re-upload (see RingMate_LICENSE.txt).
+Unofficial fan project, not affiliated with KUNOS Simulazioni.
