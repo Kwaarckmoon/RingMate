@@ -128,7 +128,6 @@ A big thank you to Andreas Grech for his ACE UI App Loader. RingMate wouldn't ex
 
 Got an idea or found a bug? Tell me, I'm happy to read them all!
 
-<script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="kwaarckmoon" data-color="#5F7FFF" data-emoji="☕"  data-font="Cookie" data-text="Buy me a coffee" data-outline-color="#000000" data-font-color="#ffffff" data-coffee-color="#FFDD00" ></script>
 
 ## Code
 
