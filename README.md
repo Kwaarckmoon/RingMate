@@ -10,7 +10,7 @@ Official downloads: only here on [GitHub](https://github.com/Kwaarckmoon/RingMat
 
 ## Everything at a glance
 
-Move it, resize it: drag every window wherever you want.
+Move it. Resize it. Don't need it? Switch it off.
 
 ![overview](images/overview.webp)
 
