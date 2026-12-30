@@ -128,6 +128,9 @@ A big thank you to Andreas Grech for his ACE UI App Loader. RingMate wouldn't ex
 
 Got an idea or found a bug? Tell me, I'm happy to read them all!
 
+<a href="https://www.buymeacoffee.com/kwaarckmoon">
+  <img src="https://cdn.buymeacoffee.com/buttons/v2/default-blue.png" alt="Buy Me A Coffee" height="60" width="217">
+</a>
 
 ## Code
 
