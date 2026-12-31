@@ -1,3 +1,8 @@
+/* RingMate 1.5.0 - ringmate-gap - Your Nordschleife Co-Driver (Assetto Corsa EVO)
+   (c) 2026 Kwaarckmoon. Free to use. Please do not re-upload, share modified versions or sell.
+   License: https://github.com/Kwaarckmoon/RingMate/blob/main/LICENSE
+   Official: https://github.com/Kwaarckmoon/RingMate
+   Unofficial fan project, not affiliated with KUNOS Simulazioni. */
 #ringmate-gap{position:absolute;left:44%;top:3%;pointer-events:auto;font-size:16px;color:#eef1f4;}
 #ringmate-gap .jg{position:relative;min-width:8.5em;box-sizing:border-box;background-color:rgba(13,17,22,.86);border:1px solid #2a3139;border-radius:.55em;padding:.35em .8em .45em;text-align:center;}
 #ringmate-gap .jg-tb{position:absolute;right:.3em;top:-1.6em;display:flex;flex-direction:row;opacity:.45;}
@@ -18,6 +23,7 @@
 #ringmate-gap .jg{transition:opacity .2s;}
 #ringmate-gap .jg-no{opacity:0;}
 #ringmate-gap:hover .jg-no{opacity:1;}
+#ringmate-gap button{font-family:inherit;}
 
 #ringmate-gap .rmq{display:flex;align-items:center;justify-content:center;width:1.4em;height:1.4em;margin-left:.25em;font-size:.8em;font-weight:bold;border-radius:50%;background-color:#1f6feb55;color:#cfe3ff;flex:0 0 auto;}
 #ringmate-gap .rmq:hover{background-color:#1f6feb;color:#ffffff;}

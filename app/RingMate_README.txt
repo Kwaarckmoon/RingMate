@@ -1,4 +1,4 @@
-﻿RingMate 1.4.0
+﻿RingMate 1.5.0
 Your Nordschleife Co-Driver
 Know every corner. Beat every lap.
 For Assetto Corsa EVO
@@ -41,6 +41,13 @@ GOOD TO KNOW
   gained time. Click the delta to keep it open. Purple = your record there.
 - Click a corner to see speed, throttle and brake against your fastest other lap.
   Needs two new laps, older laps have no recording.
+- Line: click a corner, then "Line". White is your lap, purple the lap it is compared
+  with. Red road: you brake. Green road: full throttle. Mouse wheel zooms, drag moves
+  the map. Recorded from 1.5.0 on, for your 2 fastest and your last 2 laps.
+- All corners: every corner of the lap on one page. Click a name to open it.
+- Tyres: highest tyre and brake temperature of each wheel, pressure at start and
+  finish, and how long they were in the ideal range. The game sets that range for
+  each tyre. Starts with your next complete lap.
 - Lap history: hover the lap window, page through all your laps, sort them by
   newest or fastest, and click a lap to see its sectors and corners.
 - Slow car warning: shows cars that stand or crawl on the track ahead of you.
@@ -53,7 +60,13 @@ GOOD TO KNOW
 
 - Game chat, multi display and location window use the RingMate look. To switch it
   off: RingMate panel > Look > Also chat, multi display.
+- Saving: laps, sizes, window positions and all options are saved automatically.
+  Profiles are for switching: pick 1, 2 or 3 and press Save to keep a whole
+  layout, Load brings it back.
 - Game chat: hover it for a small bar with size and Always on.
+- assetto.club server: names in the chat have a different colour for each world,
+  your own name gets the colour of the world you are in.
+  Type /world to see which world you are in, /world 1 or /world 2 to change it.
 
 QUESTIONS OR BUGS
 Please use the Discussion tab, not a review, so I can help you quickly:

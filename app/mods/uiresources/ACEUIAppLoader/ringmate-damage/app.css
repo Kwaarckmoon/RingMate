@@ -1,3 +1,8 @@
+/* RingMate 1.5.0 - ringmate-damage - Your Nordschleife Co-Driver (Assetto Corsa EVO)
+   (c) 2026 Kwaarckmoon. Free to use. Please do not re-upload, share modified versions or sell.
+   License: https://github.com/Kwaarckmoon/RingMate/blob/main/LICENSE
+   Official: https://github.com/Kwaarckmoon/RingMate
+   Unofficial fan project, not affiliated with KUNOS Simulazioni. */
 #ringmate-damage{position:absolute;left:80%;top:40%;pointer-events:auto;font-size:16px;color:#eef1f4;}
 #ringmate-damage .dm{position:relative;width:12.5em;box-sizing:border-box;background-color:transparent;border:0;padding:.45em .6em .55em;transition:opacity .2s;}
 #ringmate-damage .dm.dm-auto{opacity:0;}
@@ -31,6 +36,7 @@
 #ringmate-damage:hover .dm-h span{opacity:1;}
 #ringmate-damage .dm-h b{opacity:0;transition:opacity .15s;}
 #ringmate-damage:hover .dm-h b{opacity:1;}
+#ringmate-damage button{font-family:inherit;}
 
 #ringmate-damage .rmq{display:flex;align-items:center;justify-content:center;width:1.4em;height:1.4em;margin-left:.25em;font-size:.8em;font-weight:bold;border-radius:50%;background-color:#1f6feb55;color:#cfe3ff;flex:0 0 auto;}
 #ringmate-damage .rmq:hover{background-color:#1f6feb;color:#ffffff;}

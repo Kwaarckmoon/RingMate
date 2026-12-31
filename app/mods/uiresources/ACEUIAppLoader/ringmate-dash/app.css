@@ -1,3 +1,8 @@
+/* RingMate 1.5.0 - ringmate-dash - Your Nordschleife Co-Driver (Assetto Corsa EVO)
+   (c) 2026 Kwaarckmoon. Free to use. Please do not re-upload, share modified versions or sell.
+   License: https://github.com/Kwaarckmoon/RingMate/blob/main/LICENSE
+   Official: https://github.com/Kwaarckmoon/RingMate
+   Unofficial fan project, not affiliated with KUNOS Simulazioni. */
 #ringmate-dash{position:absolute;left:36%;top:70%;pointer-events:auto;font-size:16px;color:#eef1f4;}
 #ringmate-dash .jd{position:relative;width:27em;box-sizing:border-box;background-color:rgba(13,17,22,.86);border:1px solid #2a3139;border-radius:.6em;padding:.6em .9em .75em;}
 #ringmate-dash .jd.f1{border-radius:.8em .8em 1.5em 1.5em;}
@@ -40,6 +45,7 @@
 
 #ringmate-dash .jd-tb{opacity:0;padding-bottom:.55em;transition:opacity .15s;}
 #ringmate-dash:hover .jd-tb{opacity:1;}
+#ringmate-dash button{font-family:inherit;}
 
 #ringmate-dash .rmq{display:flex;align-items:center;justify-content:center;width:1.4em;height:1.4em;margin-left:.25em;font-size:.8em;font-weight:bold;border-radius:50%;background-color:#1f6feb55;color:#cfe3ff;flex:0 0 auto;}
 #ringmate-dash .rmq:hover{background-color:#1f6feb;color:#ffffff;}

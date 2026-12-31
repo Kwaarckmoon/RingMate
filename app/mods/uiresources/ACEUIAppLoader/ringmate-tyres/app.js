@@ -1,5 +1,8 @@
-// RingMate 1.4.0 - ringmate-tyres - Your Nordschleife Co-Driver (Assetto Corsa EVO)
-// (c) 2026 Kwaarckmoon. Free to use, see LICENSE. Unofficial, not affiliated with KUNOS Simulazioni.
+// RingMate 1.5.0 - ringmate-tyres - Your Nordschleife Co-Driver (Assetto Corsa EVO)
+// (c) 2026 Kwaarckmoon. Free to use. Please do not re-upload, share modified versions or sell.
+// License: https://github.com/Kwaarckmoon/RingMate/blob/main/LICENSE
+// Official: https://github.com/Kwaarckmoon/RingMate
+// Unofficial fan project, not affiliated with KUNOS Simulazioni.
 (function() {
  "use strict";
  let _lg = "en", _lt = 0;
@@ -13,6 +16,54 @@
   }
   return _lg === "de" ? de : en;
  }
+ (function() {
+  if (window.__rmSave) return;
+  const S = window.__rmSave = {
+   t: 0,
+   l: 0,
+   n: 0,
+   ms: 0,
+   e: 0
+  };
+  setInterval(() => {
+   if (S.e > 3) return;
+   try {
+    const H = window.HUD, P = ACEUIAppLoader.persist;
+    if (!H || !P || typeof H.elementModified !== "function" || typeof P.writeStore !== "function") return;
+    if (!H.__rmSave) {
+     const o = H.elementModified;
+     H.elementModified = function(id, d) {
+      try {
+       if (/^hud_ringmate/.test(id) && !/\.(ztab|zlin|zideal|zord|ztop|sort|slot|tab|day|welt)$/.test(id)) {
+        const r = P.readHud ? P.readHud(id) : null;
+        if (!r || JSON.stringify(r) !== JSON.stringify(d)) S.t = Date.now();
+       }
+      } catch (e) {
+       S.t = Date.now();
+      }
+      return o.apply(this, arguments);
+     };
+     H.__rmSave = 1;
+    }
+    const n = Date.now(), c = window.ModelCurrentCar, fast = !!c && c.display_speed_kmh > 15;
+    if (!S.t || n - S.l < (fast ? 3e4 : 2e3) || n - S.t < 2500 && n - S.l < 6e4) return;
+    const k = H.storageKey, D = H.StoredData, old = typeof k === "string" && k ? P.readStore(k) : null, cnt = d => {
+     let z = 0;
+     for (const a in d.layouts) z += Object.keys(d.layouts[a].elements || {}).length;
+     return z;
+    };
+    S.t = 0;
+    if (!old || !old.layouts || !D || !D.layouts || cnt(D) < cnt(old)) return;
+    const a = performance.now();
+    P.writeStore(k, D);
+    S.l = n;
+    S.n++;
+    S.ms = performance.now() - a;
+   } catch (e) {
+    S.e++;
+   }
+  }, 1e3);
+ })();
  const me = ACEUIAppLoader.app("ringmate-tyres");
  const log = m => {
   if (window.RM_DEBUG || /^(Error|Light|High beam|Indicator|Lap |New reference|Finish line|Wrong-way|Slow car|v\d)/.test(m)) {
@@ -369,7 +420,30 @@
    log("Error: help " + e);
   }
  }
+ function rmFont(el, id) {
+  let n = 0;
+  const iv = setInterval(() => {
+   if (++n > 20 || !el || !el.isConnected && n > 3) {
+    clearInterval(iv);
+    return;
+   }
+   try {
+    const f = window.getComputedStyle(el).fontFamily;
+    if (!f) return;
+    clearInterval(iv);
+    const k = "rm-font-" + id;
+    if (document.getElementById(k)) return;
+    const s = document.createElement("style");
+    s.id = k;
+    s.textContent = "#" + id + " button" + (id === "ringmate-hud" ? ",#rm-chatbar button" : "") + "{font-family:" + f + " !important;}";
+    (document.head || document.body).appendChild(s);
+   } catch (e) {
+    clearInterval(iv);
+   }
+  }, 300);
+ }
  me.mount(r => {
+  rmFont(r, "ringmate-tyres");
   _L("", "");
   const h = {
    r: r,
@@ -398,5 +472,5 @@
   clearInterval(h.t);
   detach(h.x);
  });
- log("v1.4.0 loaded");
+ log("v1.5.0 loaded");
 })();

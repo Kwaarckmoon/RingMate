@@ -1,5 +1,8 @@
-// RingMate 1.4.0 - ringmate-laps - Your Nordschleife Co-Driver (Assetto Corsa EVO)
-// (c) 2026 Kwaarckmoon. Free to use, see LICENSE. Unofficial, not affiliated with KUNOS Simulazioni.
+// RingMate 1.5.0 - ringmate-laps - Your Nordschleife Co-Driver (Assetto Corsa EVO)
+// (c) 2026 Kwaarckmoon. Free to use. Please do not re-upload, share modified versions or sell.
+// License: https://github.com/Kwaarckmoon/RingMate/blob/main/LICENSE
+// Official: https://github.com/Kwaarckmoon/RingMate
+// Unofficial fan project, not affiliated with KUNOS Simulazioni.
 (function() {
  "use strict";
  let _lg = "en", _lt = 0;
@@ -13,6 +16,54 @@
   }
   return _lg === "de" ? de : en;
  }
+ (function() {
+  if (window.__rmSave) return;
+  const S = window.__rmSave = {
+   t: 0,
+   l: 0,
+   n: 0,
+   ms: 0,
+   e: 0
+  };
+  setInterval(() => {
+   if (S.e > 3) return;
+   try {
+    const H = window.HUD, P = ACEUIAppLoader.persist;
+    if (!H || !P || typeof H.elementModified !== "function" || typeof P.writeStore !== "function") return;
+    if (!H.__rmSave) {
+     const o = H.elementModified;
+     H.elementModified = function(id, d) {
+      try {
+       if (/^hud_ringmate/.test(id) && !/\.(ztab|zlin|zideal|zord|ztop|sort|slot|tab|day|welt)$/.test(id)) {
+        const r = P.readHud ? P.readHud(id) : null;
+        if (!r || JSON.stringify(r) !== JSON.stringify(d)) S.t = Date.now();
+       }
+      } catch (e) {
+       S.t = Date.now();
+      }
+      return o.apply(this, arguments);
+     };
+     H.__rmSave = 1;
+    }
+    const n = Date.now(), c = window.ModelCurrentCar, fast = !!c && c.display_speed_kmh > 15;
+    if (!S.t || n - S.l < (fast ? 3e4 : 2e3) || n - S.t < 2500 && n - S.l < 6e4) return;
+    const k = H.storageKey, D = H.StoredData, old = typeof k === "string" && k ? P.readStore(k) : null, cnt = d => {
+     let z = 0;
+     for (const a in d.layouts) z += Object.keys(d.layouts[a].elements || {}).length;
+     return z;
+    };
+    S.t = 0;
+    if (!old || !old.layouts || !D || !D.layouts || cnt(D) < cnt(old)) return;
+    const a = performance.now();
+    P.writeStore(k, D);
+    S.l = n;
+    S.n++;
+    S.ms = performance.now() - a;
+   } catch (e) {
+    S.e++;
+   }
+  }, 1e3);
+ })();
  const me = ACEUIAppLoader.app("ringmate-laps");
  const log = m => {
   if (window.RM_DEBUG || /^(Error|Light|High beam|Indicator|Lap |New reference|Finish line|Wrong-way|Slow car|v\d)/.test(m)) {
@@ -185,12 +236,15 @@
   });
   const top = Object.keys(la).sort((a, b) => la[b] - la[a]).slice(0, KEEP_CARS), gz = {};
   laps.forEach(l => {
-   if (l.z) (gz[carOf(l)] = gz[carOf(l)] || []).push(l);
+   if (l.z || l.ty) (gz[carOf(l)] = gz[carOf(l)] || []).push(l);
   });
   Object.keys(gz).forEach(q => {
    const a = gz[q], b = bestLap(a), ok = top.indexOf(baseOf(a[0])) >= 0;
    a.forEach((l, i) => {
-    if (!ok || l !== b && i < a.length - KEEP_LAST) delete l.z;
+    if (!ok || l !== b && i < a.length - KEEP_LAST) {
+     delete l.z;
+     delete l.ty;
+    }
    });
   });
  }
@@ -451,6 +505,7 @@
    if (extra.vz) e.vz = extra.vz;
    if (extra.fu) e.fu = extra.fu;
    if (extra.z) e.z = extra.z;
+   if (extra.ty) e.ty = extra.ty;
   }
   laps.push(e);
   save();
@@ -479,10 +534,11 @@
    vavg: run.vavg ? Math.round(run.vavg) : 0,
    vz: run.vz ? Math.round(run.vz) : 0,
    fu: run.fu ? Math.round(run.fu * 100) / 100 : 0,
-   z: zg
+   z: zg,
+   ty: run.ty
   });
   if (!e) return;
-  if (zg) addTR(g, e, run.tr);
+  if (zg) addTR(g, e, run.tr, run.ln);
   const isBest = !prevBest || t < prevBest.t;
   const ref = getRef(g);
   if (run.p && run.p.length > 20 && (!ref || t < ref.t - 1)) {
@@ -652,7 +708,7 @@
   }
   return o;
  }
- function traceOf(q, gt, ta, te) {
+ function traceOf(q, gt, ta, te, ln) {
   const n = q.length, d = [ 0 ];
   if (n < 50) return null;
   for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
@@ -671,10 +727,12 @@
   for (let i = 0; i < T.length - 1; i++) {
    if (T[i] === null || T[i + 1] === null || T[i + 1] <= T[i]) {
     out.push("");
+    if (ln) ln.push("");
     continue;
    }
    const a = at(T[i]), b = at(T[i + 1]), m = Math.max(1, Math.round((b - a) / TS));
    let s2 = "";
+   const lp = [];
    k = 0;
    {
     let lo = 0, hi = n - 1;
@@ -689,8 +747,10 @@
     while (k < n - 2 && d[k + 1] < x) k++;
     const f = Math.max(0, Math.min(1, (x - d[k]) / Math.max(.01, d[k + 1] - d[k]))), P = q[k], Q = q[k + 1], w = c => (P[c] || 0) + ((Q[c] || 0) - (P[c] || 0)) * f;
     s2 += tEnc(w(3), w(4), w(5));
+    if (ln) lp.push([ w(0), w(1) ]);
    }
    out.push(s2);
+   if (ln) ln.push(lEnc(lp));
   }
   return out;
  }
@@ -706,7 +766,7 @@
   }
   return trCache[g];
  }
- function addTR(g, e, tr) {
+ function addTR(g, e, tr, ln) {
   if (!tr || !e) return;
   try {
    const o = getTR(g), A = lapsOf(g);
@@ -717,6 +777,7 @@
    });
    trCache[g] = n;
    me.remember("tr_" + hk(g), JSON.stringify(n));
+   addLN(g, e.at, ln, Object.keys(n));
    let L = [];
    try {
     const t = me.recall("trl", "");
@@ -727,6 +788,7 @@
    L = [ h ].concat(L.filter(x => x !== h));
    L.slice(6).forEach(x => {
     me.remember("tr_" + x, "");
+    dropLN(x);
     for (const c in trCache) if (hk(c) === x) delete trCache[c];
    });
    me.remember("trl", JSON.stringify(L.slice(0, 6)));
@@ -737,6 +799,7 @@
  function dropTR(g) {
   try {
    delete trCache[g];
+   dropLN(hk(g));
    if (me.recall("tr_" + hk(g), "")) me.remember("tr_" + hk(g), "");
   } catch (e) {}
  }
@@ -754,13 +817,437 @@
    all: p.concat(a)
   };
  }
- function brakeAt(r) {
-  const A = r.all;
-  for (let i = 1; i < A.length - 1; i++) if (A[i][2] >= 15 && A[i - 1][2] < 15 && A[i + 1][2] >= 15) {
-   const f = (15 - A[i - 1][2]) / Math.max(1, A[i][2] - A[i - 1][2]);
-   return (i - 1 + f - r.lead) * TS;
-  }
+ function fullAt(T, i, k) {
+  const z = tDec(T[i]).concat(tDec(T[i + 1]).slice(0, 20));
+  if (!z[k] || z[k][1] >= 95) return null;
+  for (let j = k + 1; j < z.length - 1; j++) if (z[j][1] >= 95 && z[j + 1][1] >= 95) return j * TS;
   return null;
+ }
+ function brakeOn(T, i, k) {
+  const p = i > 0 ? tDec(T[i - 1]).slice(-30) : [], z = p.concat(tDec(T[i])), e = Math.min(z.length - 1, p.length + k);
+  let best = null, mx = 0;
+  for (let j = e; j > 0; j--) {
+   mx = Math.max(mx, z[j][0]);
+   if (z[j][2] < 15) continue;
+   const b = j;
+   while (j > 0 && z[j - 1][2] >= 15) j--;
+   const lo = z[Math.min(e, b + 1)][0];
+   if (mx > lo + 25) break;
+   const d = z[Math.max(0, j - 1)][0] - lo;
+   if (j > 0 && (best === null || d > best.d)) best = {
+    d: d,
+    a: j
+   };
+   mx = Math.max(mx, z[j][0]);
+  }
+  if (!best) return null;
+  const a = best.a, u = z[a - 1][2], f = (15 - u) / Math.max(1, z[a][2] - u);
+  return (a - 1 + f - p.length) * TS;
+ }
+ function zonePed(T, i, n) {
+  const r = (i > 0 ? tDec(T[i - 1]).slice(-30) : []).concat(tDec(T[i]), tDec(T[i + 1]).slice(0, 30));
+  return r.length === n ? r : null;
+ }
+ const LQ = .05, LR = 300, LN = 2 * LR + 1, n3 = n => TA[Math.floor(n / TB / TB)] + TA[Math.floor(n / TB) % TB] + TA[n % TB], r3 = (t, i) => (TI[t[i]] * TB + TI[t[i + 1]]) * TB + TI[t[i + 2]];
+ function lEnc(p) {
+  if (p.length < 2) return "";
+  const ab = v => Math.max(0, Math.min(TB * TB * TB - 1, Math.round((v + 1e4) * 10))), cl = v => Math.max(-LR, Math.min(LR, Math.round(v / LQ)));
+  const a = ab(p[0][0]), b = ab(p[0][1]);
+  let x = a / 10 - 1e4, y = b / 10 - 1e4, o = n3(a) + n3(b);
+  for (let i = 1; i < p.length; i++) {
+   const u = cl(p[i][0] - x), v = cl(p[i][1] - y);
+   x += u * LQ;
+   y += v * LQ;
+   o += n3((u + LR) * LN + v + LR);
+  }
+  return o;
+ }
+ function lDec(t) {
+  if (typeof t !== "string" || t.length < 9) return [];
+  let x = r3(t, 0) / 10 - 1e4, y = r3(t, 3) / 10 - 1e4;
+  const o = [ [ x, y ] ];
+  for (let i = 6; i + 2 < t.length; i += 3) {
+   const n = r3(t, i);
+   if (!(n >= 0)) return [];
+   const v = n % LN;
+   x += ((n - v) / LN - LR) * LQ;
+   y += (v - LR) * LQ;
+   o.push([ x, y ]);
+  }
+  return o;
+ }
+ const lnCache = {};
+ function getLN(g) {
+  if (!(g in lnCache)) {
+   let v = null;
+   try {
+    const t = me.recall("ln_" + hk(g), "");
+    v = typeof t === "string" && t ? JSON.parse(t) : null;
+   } catch (e) {}
+   lnCache[g] = v && typeof v === "object" ? v : {};
+  }
+  return lnCache[g];
+ }
+ function addLN(g, at, ln, keep) {
+  const o = getLN(g), n = {};
+  if (ln && ln.some(x => x)) o[at] = ln;
+  Object.keys(o).forEach(k => {
+   if (keep.indexOf(k) >= 0) n[k] = o[k];
+  });
+  lnCache[g] = n;
+  me.remember("ln_" + hk(g), JSON.stringify(n));
+ }
+ function dropLN(h) {
+  for (const c in lnCache) if (hk(c) === h) delete lnCache[c];
+  if (me.recall("ln_" + h, "")) me.remember("ln_" + h, "");
+ }
+ function zoneLine(T, i) {
+  if (!T) return null;
+  const z = lDec(T[i]);
+  if (z.length < 2) return null;
+  const p = i > 0 ? lDec(T[i - 1]).slice(-30) : [], n = lDec(T[i + 1]).slice(0, 30);
+  return {
+   a: p.length,
+   b: p.length + z.length,
+   p: p.concat(z, n)
+  };
+ }
+ function lSmooth(p, k) {
+  if (k < 2 || p.length < 3) return p;
+  const o = [], g = i => p[Math.max(0, Math.min(p.length - 1, i))], c = (a, b, d, e, t) => .5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t);
+  for (let i = 0; i < p.length - 1; i++) {
+   const A = g(i - 1), B = g(i), C = g(i + 1), D = g(i + 2);
+   for (let j = 0; j < k; j++) o.push([ c(A[0], B[0], C[0], D[0], j / k), c(A[1], B[1], C[1], D[1], j / k) ]);
+  }
+  o.push(p[p.length - 1]);
+  return o;
+ }
+ function lSide(q, p) {
+  let best = null;
+  for (let i = 0; i < p.length - 1; i++) {
+   const a = p[i], dx = p[i + 1][0] - a[0], dy = p[i + 1][1] - a[1], L = dx * dx + dy * dy;
+   if (!L) continue;
+   const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L)), vx = q[0] - a[0] - t * dx, vy = q[1] - a[1] - t * dy, d = Math.sqrt(vx * vx + vy * vy);
+   if (best === null || d < Math.abs(best)) best = dx * vy - dy * vx >= 0 ? d : -d;
+  }
+  return best;
+ }
+ const LW = 21.8, LH = 14;
+ function lText(mk, P, px, py, bw, sb) {
+  const fs = .66, H = fs * 1.25, U = x => px(x) / 100 * LW, V = y => py(y) / 100 * LH, L = P.map(q => [ U(q[0]), V(q[1]) ]), K = lSmooth(L, 4).filter(p => p[0] > -2 && p[0] < LW + 2 && p[1] > -2 && p[1] < LH + 2), box = [ sb ];
+  let h = "";
+  mk.forEach(m => {
+   const M = m.P ? m.P.map(q => [ U(q[0]), V(q[1]) ]) : L, i = Math.max(1, Math.min(M.length - 2, Math.round(m.i))), q = M[i], a = M[i - 1], b = M[i + 1];
+   if (q[0] < 0 || q[0] > LW || q[1] < 0 || q[1] > LH) return;
+   const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.sqrt(dx * dx + dy * dy) || 1, W = m.t.length * fs * .6;
+   let best = null;
+   [ -1, 1 ].forEach(k => [ .35, 1.1, 2 ].forEach((e, j) => [ 0, 1.3, -1.3 ].forEach(sh => {
+    const nx = -dy / n * k, ny = dx / n * k, r = bw / 2 + e + Math.abs(nx) * W / 2 + Math.abs(ny) * H / 2;
+    let x = q[0] + nx * r - W / 2 + dx / n * sh, y = q[1] + ny * r - H / 2 + dy / n * sh;
+    const X = Math.max(.2, Math.min(LW - W - .2, x)), Y = Math.max(.15, Math.min(LH - H - .15, y));
+    let c = j * 1.5 + (k > 0 ? .2 : 0) + (sh ? 1 : 0) + (Math.abs(X - x) + Math.abs(Y - y)) * 3;
+    x = X;
+    y = Y;
+    box.forEach(o => {
+     if (x < o[2] + .3 && x + W > o[0] - .3 && y < o[3] + .1 && y + H > o[1] - .1) c += 40;
+    });
+    K.forEach(p => {
+     if (p[0] > x - bw / 2 && p[0] < x + W + bw / 2 && p[1] > y - bw / 2 && p[1] < y + H + bw / 2) c += 6;
+    });
+    if (best === null || c < best.c) best = {
+     c: c,
+     x: x,
+     y: y,
+     nx: nx
+    };
+   })));
+   if (best.c >= 12) return;
+   box.push([ best.x, best.y, best.x + W, best.y + H ]);
+   h += '<span class="jl-lt ' + m.c + '" style="top:' + (best.y / LH * 100).toFixed(2) + "%;" + (best.nx < -.4 ? "right:" + ((LW - best.x - W) / LW * 100).toFixed(2) : "left:" + (best.x / LW * 100).toFixed(2)) + '%">' + m.t + "</span>";
+  });
+  return h;
+ }
+ function lView(A, B, ia, ib, zk, ig, pn, mk) {
+  const own_ = A.p.slice(Math.max(0, A.a - 4), A.b + 4), P = own_.concat(B ? B.p.slice(Math.max(0, B.a - 4), B.b + 4) : []), X = P.map(q => q[0]), Y = P.map(q => q[1]), x0 = Math.min.apply(null, X), x1 = Math.max.apply(null, X), y0 = Math.min.apply(null, Y), y1 = Math.max.apply(null, Y);
+  const full = Math.max(x1 - x0, (y1 - y0) * LW / LH) * 1.08 + 14, c = A.p[full > 320 && ig !== null ? ig : A.a + ia], all = !(zk > 0);
+  let w = full * Math.pow(2, -zk);
+  if (all) w = full;
+  w = Math.max(40, w);
+  const mx = all ? (x0 + x1) / 2 : c[0], my = all ? (y0 + y1) / 2 : c[1], lim = (v, k) => {
+   const q = A.p.map(e => e[k]);
+   return Math.max(Math.min.apply(null, q), Math.min(Math.max.apply(null, q), v));
+  };
+  if (pn[0] || pn[1]) {
+   pn[0] = lim(mx + pn[0], 0) - mx;
+   pn[1] = lim(my + pn[1], 1) - my;
+  }
+  const cx = mx + pn[0], cy = my + pn[1], h = w * LH / LW, px = x => 50 + (x - cx) / w * 100, py = y => 50 + (y - cy) / h * 100, ex = x => (px(x) / 100 * LW).toFixed(3), ey = y => (py(y) / 100 * LH).toFixed(3), k = Math.max(1, Math.min(6, Math.ceil(300 / w)));
+  const bw = Math.max(.5, 11 / w * LW), draw = (p, cl, ck) => {
+   const bd = cl === "jl-lw0", q = lSmooth(p, k), kk = q.length > p.length ? k : 1, e = (bd ? .12 : .045) / LW * w;
+   let o = "";
+   for (let i = 0; i < q.length - 1; i++) {
+    const a = q[i], b = q[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.sqrt(dx * dx + dy * dy);
+    if (L < .01 || Math.min(Math.abs(a[0] - cx), Math.abs(b[0] - cx)) > w * .56 || Math.min(Math.abs(a[1] - cy), Math.abs(b[1] - cy)) > h * .58) continue;
+    o += '<span class="jl-ls ' + cl + (ck ? ck((i + .5) / kk) : "") + '" style="width:' + ((L + 2 * e) / w * LW).toFixed(3) + "em;transform:translate(" + ex(a[0] - dx / L * e) + "em," + ey(a[1] - dy / L * e) + "em) rotate(" + (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2) + "deg)" + (bd ? ";height:" + bw.toFixed(2) + "em;margin-top:-" + (bw / 2).toFixed(2) + "em" : "") + '"></span>';
+   }
+   return o;
+  };
+  const bar = (p, i, cl, len) => {
+   const j = Math.max(0, Math.min(p.length - 2, Math.floor(i))), f = Math.max(0, Math.min(1, i - j)), a = p[j], b = p[j + 1], q = [ a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f ];
+   if (Math.abs(q[0] - cx) > w * .5 || Math.abs(q[1] - cy) > h * .5) return "";
+   return '<span class="jl-lq ' + cl + '" style="width:' + len.toFixed(2) + "em;margin-left:" + (-len / 2).toFixed(2) + "em;transform:translate(" + ex(q[0]) + "em," + ey(q[1]) + "em) rotate(" + (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI + 90).toFixed(1) + 'deg)"></span>';
+  };
+  const dash = (p, r) => {
+   let tn = 0;
+   for (let i = B.a + 1; i < B.b - 1 && i < p.length - 1; i++) {
+    const a = p[i - 1], b = p[i], c = p[i + 1];
+    tn += Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) * Math.min(1, Math.abs(Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]))));
+   }
+   const sd = tn > 0 ? 1 : -1, of = (bw / 2 + .24) / LW * w * sd, q = lSmooth(p, k), kk = q.length > p.length ? k : 1, on = t => {
+    const j = Math.min(r.length - 2, Math.floor(t)), f = t - j;
+    return r[j] && r[j + 1] && r[j][2] + (r[j + 1][2] - r[j][2]) * f >= 15;
+   }, D = .55 / LW * w, G = .95 / LW * w;
+   let o = "", s = 0, st = null, le = null;
+   const put = (a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.sqrt(dx * dx + dy * dy);
+    if (L < .15 / LW * w || Math.abs(a[0] - cx) > w * .54 || Math.abs(a[1] - cy) > h * .54) return;
+    o += '<span class="jl-ls jl-lb2" style="width:' + (L / w * LW).toFixed(3) + "em;transform:translate(" + ex(a[0]) + "em," + ey(a[1]) + "em) rotate(" + (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2) + 'deg)"></span>';
+   };
+   for (let i = 0; i < q.length - 1; i++) {
+    const a = q[i], b = q[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.sqrt(dx * dx + dy * dy) || 1;
+    for (let m = 0, M = Math.max(1, Math.ceil(L / D * 4)); m < M; m++) {
+     const f = m / M, e = [ a[0] + dx * f + dy / L * of, a[1] + dy * f - dx / L * of ], y = on((i + f) / kk);
+     if (!y) {
+      if (st && le) put(st, le);
+      st = le = null;
+      s = 0;
+      continue;
+     }
+     if (st === null && s === 0) st = e;
+     if (le) s += Math.min(D, Math.sqrt((e[0] - le[0]) * (e[0] - le[0]) + (e[1] - le[1]) * (e[1] - le[1])));
+     if (st && s >= D) {
+      put(st, e);
+      st = null;
+     }
+     if (s >= G) s = 0;
+     le = e;
+    }
+   }
+   if (st && le) put(st, le);
+   return o;
+  };
+  const dot = (q, cl) => '<span class="jl-ld ' + cl + '" style="transform:translate(' + ex(q[0]) + "em," + ey(q[1]) + 'em)"></span>', sc = [ 5, 10, 20, 50, 100, 200, 500 ].find(m => m / w > .09) || 500;
+  let f = 0;
+  while (f < A.p.length - 2 && (Math.abs(A.p[f][0] - cx) > w * .44 || Math.abs(A.p[f][1] - cy) > h * .4)) f++;
+  const a = A.p[f], b = A.p[f + 1];
+  const cr = r => A.p.concat(B ? B.p : []).filter(q => {
+   const X = px(q[0]), Y = py(q[1]);
+   return Y > 80 && Y < 108 && (r ? X > 66 && X < 106 : X < 34 && X > -6);
+  }).length, sl = cr(1) > cr(0) ? " jl-ll" : "";
+  const col = mk && mk.r ? t => {
+   const j = Math.min(mk.r.length - 2, Math.floor(t)), f = t - j, a = mk.r[j], b = mk.r[j + 1];
+   if (!a || !b) return "";
+   return a[2] + (b[2] - a[2]) * f >= 15 ? " jl-rb" : a[1] + (b[1] - a[1]) * f >= 95 ? " jl-rv2" : "";
+  } : null;
+  const idl = mk && mk.id ? mk.id : [];
+  return {
+   can: w > 42,
+   out: !all,
+   w: w,
+   i: (B ? draw(B.p, "jl-lw0") : "") + idl.map(q => draw(q, "jl-lw0")).join("") + draw(A.p, "jl-lw0", col) + (mk ? mk.g.map(q => bar(A.p, q, "jl-lq0", bw + .5)).join("") : "") + (B ? draw(B.p, "jl-lw2") : "") + idl.map(q => draw(q, "jl-lw3")).join("") + draw(A.p, "jl-lw1") + (mk && B && mk.q ? dash(B.p, mk.q) : "") + (mk && B ? mk.b.map(q => bar(B.p, q, "jl-lq2", bw)).join("") : "") + (B ? dot(B.p[B.a + ib], "jl-ld2") : "") + dot(A.p[A.a + ia], "jl-ld1") + '<span class="jl-la" style="left:' + px(a[0]).toFixed(2) + "%;top:" + py(a[1]).toFixed(2) + "%;transform:rotate(" + (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI).toFixed(1) + 'deg)">&gt;</span>' + '<span class="jl-lm0' + sl + '" style="width:' + (sc / w * 100).toFixed(2) + '%"></span><span class="jl-lm2' + sl + '">' + sc + " m</span>" + (mk ? lText(mk.t, A.p, px, py, B && mk.q ? bw + .7 : bw, sl ? [ 0, LH - 1.5, .8 + Math.max(2, sc / w * LW), LH ] : [ LW - .8 - Math.max(2, sc / w * LW), LH - 1.5, LW, LH ]) : "")
+  };
+ }
+ function lDiff(A, B, ia) {
+  const g = i => A.p[Math.max(0, Math.min(A.p.length - 1, i))], k = A.a + ia, bs = lSmooth(B.p, 3), d = lSide(g(k), bs);
+  let mx = 0, mi = null;
+  for (let i = A.a; i < A.b; i++) {
+   const q = Math.abs(lSide(A.p[i], bs));
+   if (q > mx) {
+    mx = q;
+    mi = i;
+   }
+  }
+  const a = g(k - 2), m = g(k), b = g(k + 2), u = [ m[0] - a[0], m[1] - a[1] ], v = [ b[0] - m[0], b[1] - m[1] ], t = Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]);
+  return {
+   d: Math.abs(d),
+   mx: mx,
+   mi: mi,
+   w: Math.abs(d) < .3 ? 0 : Math.abs(t) < .06 ? d > 0 ? 3 : 4 : d > 0 === t > 0 ? 1 : 2
+  };
+ }
+ const IDT = [ "", "" ];
+ let IDP = null;
+ function idPts() {
+  if (!IDP) IDP = IDT.map(lDec);
+  return IDP;
+ }
+ function idealFor(A, lay) {
+  const D = idPts(), ord = lay === "GP" ? [ 1 ] : lay === "24h" ? [ 0, 1 ] : [ 0 ], R = [];
+  let cur = -1, run = null, ok = 0;
+  for (let i = 0; i < A.p.length; i++) {
+   const q = A.p[i], a = A.p[Math.max(0, i - 1)], b = A.p[Math.min(A.p.length - 1, i + 1)], ux = b[0] - a[0], uy = b[1] - a[1], best = [ null, null ];
+   ord.forEach(k => {
+    const P = D[k], n = P.length;
+    for (let j = 0; j < n; j++) {
+     const x = P[j][0] - q[0], y = P[j][1] - q[1];
+     if (x > 15 || x < -15 || y > 15 || y < -15) continue;
+     const c = P[(j + 1) % n], e = P[(j + n - 1) % n], vx = c[0] - e[0], vy = c[1] - e[1];
+     if (vx * ux + vy * uy < .8 * Math.sqrt((vx * vx + vy * vy) * (ux * ux + uy * uy))) continue;
+     const d = Math.sqrt(x * x + y * y);
+     if (best[k] === null || d < best[k].d) best[k] = {
+      d: d,
+      j: j
+     };
+    }
+   });
+   let k = cur >= 0 && best[cur] ? cur : -1;
+   const o = ord.filter(z => z !== k && best[z]).sort((x, y) => best[x].d - best[y].d)[0];
+   if (o !== undefined && (k < 0 || best[o].d < best[k].d - 4)) k = o;
+   if (k < 0) {
+    cur = -1;
+    continue;
+   }
+   if (i >= A.a && i < A.b) ok++;
+   const nx = run && run.k === k ? (best[k].j - run.b + D[k].length) % D[k].length : 999;
+   if (!run || run.k !== k || k !== cur && nx > 25) {
+    run = {
+     k: k,
+     a: best[k].j,
+     b: best[k].j
+    };
+    R.push(run);
+   } else if (nx < 200) run.b = best[k].j;
+   cur = k;
+  }
+  if (ok < (A.b - A.a) * .6) return null;
+  return R.map(r => {
+   const P = D[r.k], n = P.length, m = (r.b - r.a + n) % n;
+   if (m < 2 || m > 500) return null;
+   const o = [];
+   for (let j = 0; j <= m; j++) o.push(P[(r.a + j) % n]);
+   return o;
+  }).filter(x => x);
+ }
+ const YW = [ "lf", "rf", "lr", "rr" ], YN = 36, yS = v => {
+  v = num(v);
+  return v === null ? null : v < .995 ? -1 : v > 1.005 ? 1 : 0;
+ };
+ function tyNew() {
+  return {
+   at: 0,
+   n: 0,
+   it: 0,
+   ip: 0,
+   nt: 0,
+   np: 0,
+   t: [ null, null, null, null ],
+   b: [ null, null, null, null ],
+   p: [ null, null, null, null ],
+   c: []
+  };
+ }
+ function tyAdd(L, c, now) {
+  if (now - (L.y ? L.y.at : 0) < 200 || !own(c)) return;
+  const D = YW.map(w => c["tyre_" + w]);
+  if (D.some(d => !d || !(num(d.tyre_temperature_c) > 0) || !(num(d.tyre_pression) > 0))) return;
+  const y = L.y || (L.y = tyNew());
+  y.at = now;
+  y.n++;
+  const T = [], P = [];
+  D.forEach((d, i) => {
+   const t = d.tyre_temperature_c, p = d.tyre_pression, b = num(d.brake_temperature_c), st = yS(d.tyre_normalized_temperature_core), sp = yS(d.tyre_normalized_pressure);
+   T.push(t);
+   P.push(p);
+   if (!y.t[i] || t > y.t[i][0]) y.t[i] = [ t, st, now ];
+   if (b !== null && b > 0 && (!y.b[i] || b > y.b[i][0])) y.b[i] = [ b, now ];
+   if (!y.p[i]) y.p[i] = [ p, p, sp, sp ];
+   y.p[i][1] = p;
+   y.p[i][3] = sp;
+   if (st !== null) {
+    y.nt++;
+    if (st === 0) y.it++;
+   }
+   if (sp !== null) {
+    y.np++;
+    if (sp === 0) y.ip++;
+   }
+  });
+  const q = y.c[y.c.length - 1];
+  if (!q || L.dist - q[0] >= 40) y.c.push([ L.dist, (T[0] + T[1]) / 2, (T[2] + T[3]) / 2, (P[0] + P[1]) / 2, (P[2] + P[3]) / 2 ]);
+ }
+ function tyEnd(L, gt) {
+  const y = L.y;
+  if (!y || y.n < 100 || y.c.length < 20 || y.p.some(q => !q) || y.t.some(q => !q)) return null;
+  const zi = t => {
+   let k = 0;
+   for (let i = 0; i < gt.length; i++) if (gt[i] !== null && gt[i] <= t) k = i + 1;
+   return k;
+  }, C = y.c, a = C[0][0], e = C[C.length - 1][0], r2 = v => Math.round(v * 100) / 100, c = [ [], [], [], [] ];
+  let k = 0;
+  for (let i = 0; i < YN; i++) {
+   const x = a + (e - a) * i / (YN - 1);
+   while (k < C.length - 2 && C[k + 1][0] < x) k++;
+   const f = Math.max(0, Math.min(1, (x - C[k][0]) / Math.max(.1, C[k + 1][0] - C[k][0])));
+   for (let j = 0; j < 4; j++) {
+    const v = C[k][j + 1] + (C[k + 1][j + 1] - C[k][j + 1]) * f;
+    c[j].push(j < 2 ? Math.round(v * 10) / 10 : r2(v));
+   }
+  }
+  return {
+   t: y.t.map(q => [ Math.round(q[0]), q[1], zi(q[2]) ]),
+   b: y.b.map(q => q ? [ Math.round(q[0]), zi(q[1]) ] : null),
+   p: y.p.map(q => [ r2(q[0]), r2(q[1]), q[2], q[3] ]),
+   it: y.nt ? Math.round(y.it / y.nt * 100) : null,
+   ip: y.np ? Math.round(y.ip / y.np * 100) : null,
+   c: c
+  };
+ }
+ const yOk = y => !!(y && Array.isArray(y.t) && y.t.length === 4 && Array.isArray(y.p) && Array.isArray(y.c) && y.c.length === 4);
+ function tyPlot(A, B, dg, un) {
+  const al = A.concat(B);
+  let lo = Math.min.apply(null, al), hi = Math.max.apply(null, al);
+  const pad = Math.max((hi - lo) * .12, dg ? .1 : 1);
+  lo -= pad;
+  hi += pad;
+  const n = A.length - 1, H = 4.2, W = 21.8;
+  const ln = (v, c) => {
+   let o = "";
+   for (let i = 0; i < n; i++) {
+    const x = i / n * W, y = H - (v[i] - lo) / (hi - lo) * H, X = (i + 1) / n * W, Y = H - (v[i + 1] - lo) / (hi - lo) * H, dx = X - x, dy = Y - y, L = Math.sqrt(dx * dx + dy * dy);
+    o += '<span class="jl-ls ' + c + '" style="width:' + (L + .05).toFixed(3) + "em;transform:translate(" + x.toFixed(3) + "em," + y.toFixed(3) + "em) rotate(" + (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2) + 'deg)"></span>';
+   }
+   return o;
+  };
+  const f = v => v.toFixed(dg);
+  return {
+   h: '<div class="jl-ch jl-c4">' + ln(B, "jl-yh") + ln(A, "jl-yv") + "</div>",
+   r: f(Math.min.apply(null, al)) + " - " + f(Math.max.apply(null, al)) + un
+  };
+ }
+ function tyreView(y, X) {
+  const t = X && X.ty;
+  if (!yOk(t)) return '<div class="jl-xs">' + _L("Tyre values start with your next complete lap. The best lap and the last 5 are kept.", "Reifenwerte gibt es ab der nächsten kompletten Runde. Gespeichert werden die beste und die letzten 5.") + "</div>";
+  const N = [ _L("Front left", "Vorne links"), _L("Front right", "Vorne rechts"), _L("Rear left", "Hinten links"), _L("Rear right", "Hinten rechts") ], nm = zNames(y), zn = i => nm[i] ? zNm(nm[i]) : "", cl = v => v === null || v === undefined ? "" : v < 0 ? " jl-y0" : v > 0 ? " jl-y2" : " jl-y1", bar = t.p[0][1] < 6, un = bar ? " bar" : " psi", pf = v => v.toFixed(bar ? 2 : 1);
+  const r = (a, b, c) => '<div class="jl-yr"><span>' + a + '</span><b class="' + (c || "") + '">' + b + "</b></div>";
+  let h = '<div class="jl-yg">';
+  N.forEach((n, i) => {
+   const b = t.b[i];
+   h += '<div class="jl-yt"><div class="jl-yn">' + n + "</div>" + r(_L("Tyre max.", "Reifen max."), t.t[i][0] + "°", cl(t.t[i][1])) + r(_L("Brake max.", "Bremse max."), b ? b[0] + "°" : "--", b && b[0] > 800 ? "jl-y2" : b && b[0] > 650 ? "jl-y3" : "") + r(_L("Pressure start", "Druck Start"), pf(t.p[i][0]) + un, cl(t.p[i][2])) + r(_L("Pressure finish", "Druck Ziel"), pf(t.p[i][1]) + un, cl(t.p[i][3])) + "</div>";
+  });
+  h += '</div><div class="jl-cl2"><span class="jl-y0">' + _L("Blue", "Blau") + '</span><span class="jl-k3">' + _L("too cold / too low", "zu kalt / zu wenig") + '</span><span class="jl-y1">' + _L("Green", "Grün") + '</span><span class="jl-k3">' + _L("ideal", "ideal") + '</span><span class="jl-y2">' + _L("Red", "Rot") + '</span><span class="jl-k3">' + _L("too hot / too high", "zu heiß / zu viel") + "</span></div>";
+  const A = tyPlot(t.c[0], t.c[1], 0, "°"), P = tyPlot(t.c[2], t.c[3], bar ? 2 : 1, un), hd = (a, b) => '<div class="jl-ct"><span>' + a + "</span><span>" + b + "</span></div>";
+  h += hd(_L("TYRE TEMPERATURE", "REIFENTEMPERATUR"), A.r) + A.h + hd(_L("TYRE PRESSURE", "REIFENDRUCK"), P.r) + P.h + '<div class="jl-cl2"><span class="jl-k1">' + _L("White", "Weiß") + '</span><span class="jl-k3">' + _L("front", "vorne") + '</span><span class="jl-y3">' + _L("Orange", "Orange") + '</span><span class="jl-k3">' + _L("rear", "hinten") + '</span><span class="jl-k3">' + _L("Left start, right finish", "Links Start, rechts Ziel") + "</span></div>";
+  const mx = a => {
+   let k = 0;
+   a.forEach((q, i) => {
+    if (q && (!a[k] || q[0] > a[k][0])) k = i;
+   });
+   return k;
+  }, row = (a, b) => '<div class="jl-xf"><span>' + a + "</span><b>" + b + "</b></div>", i = mx(t.t), j = mx(t.b);
+  if (t.it !== null && t.ip !== null) h += row(_L("Temperature ideal", "Temperatur ideal"), t.it + _L(" % of the lap", " % der Runde")) + row(_L("Pressure ideal", "Druck ideal"), t.ip + _L(" % of the lap", " % der Runde"));
+  h += row(_L("Hottest tyre", "Heißester Reifen"), N[i] + ", " + zn(t.t[i][2]));
+  if (t.b[j]) h += row(_L("Hottest brake", "Heißeste Bremse"), N[j] + ", " + zn(t.b[j][1]));
+  return h;
  }
  const T24 = {
   flash: 0,
@@ -810,6 +1297,10 @@
  };
  if (!T24.lines) T24.lines = JSON.parse(JSON.stringify(DEF_LINES));
  if (!T24.track) T24.track = DEF_24CP;
+ const lineOk = (k, p) => !!p && Math.hypot(DEF_LINES[k].x - p.x, DEF_LINES[k].y - p.y) < (k === "f" ? 250 : 25);
+ [ "s", "f" ].forEach(k => {
+  if (!T24.lines[k] || lineOk(k, T24.lines[k])) T24.lines[k] = JSON.parse(JSON.stringify(DEF_LINES[k]));
+ });
  const CP_R = 70, LINE_LAT = 45, JUMP = 400, MIN24 = 22500, PSTEP = 50, REF_R = 45;
  const GPL = {
   x: 2511.2,
@@ -944,7 +1435,7 @@
    return;
   }
   const df = DEF_LINES[kind];
-  if (Math.hypot(df.x - p.x, df.y - p.y) > 400) return;
+  if (lineOk(kind, p) && lineOk(kind, T24.lines[kind]) || Math.hypot(df.x - p.x, df.y - p.y) > 400) return;
   const o0 = T24.lines[kind], pd = T24.pend = T24.pend || {};
   if (o0 && Math.hypot(o0.x - p.x, o0.y - p.y) >= 60) {
    const q0 = pd[kind];
@@ -1111,7 +1602,9 @@
    L.q.push([ cur.x, cur.y, cur.t ].concat(pedals(c, vz)));
    const gt = gateTimes(run.lay, L.q);
    run.g = gt.map(x => x === null ? null : x - L.t0);
-   run.tr = traceOf(L.q, gt, L.t0, tf);
+   run.ln = [];
+   run.tr = traceOf(L.q, gt, L.t0, tf, run.ln);
+   run.ty = tyEnd(L, gt);
   } catch (e) {
    log("Error: " + e);
   }
@@ -1123,6 +1616,15 @@
    commitRun(run, e, run.lay);
   }, 1); else if (isTF) T24.doneRun = run; else if (L.lay !== "GP") log("Ziel ohne gültige Runde (Kontrollpunkte " + L.hit + (tr ? "/" + tr.cps.length : "") + ", " + (L.dist / 1e3).toFixed(1) + " km)");
   return isGP;
+ }
+ function offTrack(p) {
+  if (typeof DEF_24 === "undefined") return 1e9;
+  let b = 1e9;
+  for (let i = 0; i < DEF_24.length - 1; i++) {
+   const d = segDist(p.x, p.y, DEF_24[i][0], DEF_24[i][1], DEF_24[i + 1][0], DEF_24[i + 1][1]);
+   if (d < b) b = d;
+  }
+  return b;
  }
  function tick24() {
   try {
@@ -1146,9 +1648,18 @@
      y: p.y,
      t: now
     };
-    if (T24.gp && (fu !== null && T24.fuel !== null && T24.fuel !== undefined && fu > T24.fuel + .5 || now - T24.anc.t > 6e4)) {
+    if (T24.gp && now - T24.anc.t > 6e4) {
      T24.gp = null;
-     log("GP-Runde abgebrochen (Tank oder Stand)");
+     log("GP-Runde abgebrochen (Stand)");
+    }
+    if (fu !== null && T24.fuel !== null && T24.fuel !== undefined && fu > T24.fuel + .5) T24.fuUp = now;
+    if (T24.fuUp && now - T24.fuUp > 1500) {
+     T24.fuUp = 0;
+     if ((T24.gp || T24.lap && T24.lap.lay) && offTrack(p) > 25) {
+      T24.gp = null;
+      if (T24.lap && T24.lap.lay) T24.lap = null;
+      log("Runde abgebrochen (Box)");
+     }
     }
     if (fu !== null) T24.fuel = fu;
    }
@@ -1188,6 +1699,14 @@
      L.rs = (L.rs || 0) + 1;
      log("Reset auf die Strecke - Runde laeuft weiter");
     }
+   }
+   if (jump && mine && step <= 90 && (T24.lap && (T24.lap.lay || T24.lap.gl) || !T24.lap && T24.gp) && offTrack(p) <= 15) {
+    jump = false;
+    T24.hist = [ cur ];
+    T24.jobs = T24.jobs.filter(j => j.fin);
+    const L = T24.lap || T24.gp;
+    L.rs = (L.rs || 0) + 1;
+    log("Lap goes on after a reset onto the track (" + Math.round(step) + " m)");
    }
    if (jump) {
     T24.hist = [ cur ];
@@ -1256,6 +1775,7 @@
     L.dist += step;
     if (step > .5) L.q.push([ cur.x, cur.y, cur.t ].concat(pedals(c, v)));
     if (v > L.vmax) L.vmax = v;
+    tyAdd(L, c, now);
     if (tr) while (L.hit < tr.cps.length && segDist(tr.cps[L.hit][0], tr.cps[L.hit][1], prev.x, prev.y, cur.x, cur.y) < CP_R) L.hit++;
     const lp = L.p[L.p.length - 1];
     if (Math.hypot(cur.x - lp[0], cur.y - lp[1]) >= PSTEP) L.p.push([ Math.round(cur.x), Math.round(cur.y), Math.round(now - L.t0) ]);
@@ -1277,6 +1797,7 @@
     L.dist += step;
     if (step > .5) L.q.push([ cur.x, cur.y, cur.t ].concat(pedals(c, v)));
     if (v > L.vmax) L.vmax = v;
+    tyAdd(L, c, now);
     while (L.hit < GPC.length && segDist(GPC[L.hit][0], GPC[L.hit][1], prev.x, prev.y, cur.x, cur.y) < CP_R) L.hit++;
     const lp = L.p[L.p.length - 1];
     if (Math.hypot(cur.x - lp[0], cur.y - lp[1]) >= PSTEP) L.p.push([ Math.round(cur.x), Math.round(cur.y), Math.round(now - L.t0) ]);
@@ -1539,19 +2060,25 @@
     s.pg = 0;
     s.zp = 0;
     s.zd = null;
+    s.za = 0;
+    s.zk = 0;
+    s.pn = [ 0, 0 ];
    }
    if (s.lv && now - s.lv > 6e3) {
     s.lv = 0;
     s.sel = null;
     s.pg = 0;
-    if (!s.pin) s.zd = null;
+    if (!s.pin) {
+     s.zd = null;
+     s.za = 0;
+    }
    }
    const byT = me.recall("sort", 0) === 1, PN = 5, pages = Math.max(1, Math.ceil(arr.length / PN));
    s.pages = pages;
    if (s.pg >= pages) s.pg = pages - 1;
    txt(s.pgT, s.pg + 1 + " / " + pages);
    txt(s.so, byT ? _L("Fastest", "Schnellste") : _L("Newest", "Neueste"));
-   const sig = s.pg + "|" + byT + "|" + s.sel + "|" + g + "|" + arr.length + "|" + (B ? B.t : 0) + "|" + (fl ? 1 : 0) + "|" + bs.join(",") + "|" + s.zp + "|" + s.zd + "|" + me.recall("ztab", 0) + "/" + me.recall("zord", 0) + "/" + me.recall("ztop", 0) + (typeof _lg !== "undefined" ? _lg : "");
+   const sig = s.pg + "|" + byT + "|" + s.sel + "|" + g + "|" + arr.length + "|" + (B ? B.t : 0) + "|" + (fl ? 1 : 0) + "|" + bs.join(",") + "|" + s.zp + "|" + s.zd + "|" + s.za + "|" + me.recall("ztab", 0) + "/" + me.recall("zord", 0) + "/" + me.recall("ztop", 0) + "/" + me.recall("zlin", 0) + "/" + (s.zk || 0) + (typeof _lg !== "undefined" ? _lg : "");
    if (sig !== s.sig) {
     s.sig = sig;
     let h = "";
@@ -1568,7 +2095,7 @@
     if (pages > 1) for (let i = show.length; i < PN; i++) h += '<div class="jl-r"><span>&nbsp;</span></div>';
     s.list.innerHTML = h;
     const SL = s.sel ? arr.find(l => l.at === s.sel) : null;
-    const ztab = me.recall("ztab", 0) === 1, XL = SL || ztab && arr.slice().reverse().find(l => zOk(l.z, vlay)) || lastS;
+    const zt = me.recall("ztab", 0), ztab = zt === 1, ytab = zt === 2, XL = SL || ytab && arr.slice().reverse().find(l => yOk(l.ty)) || ztab && arr.slice().reverse().find(l => zOk(l.z, vlay)) || lastS;
     let x = "";
     let cmpL = XL && XL.sec ? bestLap(withSec.filter(l => l !== XL)) : null;
     const rf0 = getRef(g);
@@ -1584,17 +2111,17 @@
      }
     }
     const nb = fl && s.flash.best && !SL;
-    x += '<div class="jl-zt"><div class="jl-zb' + (ztab ? "" : " on") + '" data-nodrag data-z="t0">' + _L("Sectors", "Sektoren") + '</div><div class="jl-zb' + (ztab ? " on" : "") + '" data-nodrag data-z="t1">' + _L("Corners", "Kurven") + "</div></div>";
+    x += '<div class="jl-zt"><div class="jl-zb' + (zt ? "" : " on") + '" data-nodrag data-z="t0">' + _L("Sectors", "Sektoren") + '</div><div class="jl-zb' + (ztab ? " on" : "") + '" data-nodrag data-z="t1">' + _L("Corners", "Kurven") + '</div><div class="jl-zb' + (ytab ? " on" : "") + '" data-nodrag data-z="t2">' + _L("Tyres", "Reifen") + "</div></div>";
     x += '<div class="jl-xh' + (nb ? " nb" : "") + '"><span>' + (nb ? _L("NEW BEST LAP", "NEUE BESTZEIT") : SL ? _L("LAP", "RUNDE") + " #" + (arr.indexOf(SL) + 1) : _L("LAST LAP", "LETZTE RUNDE")) + "</span><b>" + (XL ? fmt(XL.t) : "") + "</b></div>";
     if (SL) x += '<div class="jl-xs">' + when(SL.at) + (B && SL.t !== B.t ? ", " + fmtD(SL.t - B.t) + _L(" to your best", " zur Bestzeit") : "") + "</div>";
-    if (ztab) x += zoneList(g, vlay, arr, XL); else {
+    if (ztab) x += zoneList(g, vlay, arr, XL); else if (ytab) x += tyreView(vlay, XL); else {
      if (SL && !SL.sec) x += '<div class="jl-xs">' + _L("No sector times for this lap.", "Zu dieser Runde gibt es keine Sektoren.") + "</div>" + (SL.vmax ? '<div class="jl-xf"><span>' + _L("Top / average", "Top / Schnitt") + "</span><b>" + SL.vmax + " / " + (SL.vavg || "-") + " km/h</b></div>" : ""); else if (XL) {
       const ds = [ 0, 1, 2, 3, 4 ].map(k => cmpL ? XL.sec[k] - cmpL.sec[k] : null), mx = Math.max(500, ...ds.map(d => d === null ? 0 : Math.abs(d)));
       const nr = l => {
        const q = l && l._l ? l._l : l, i = arr.indexOf(q);
        return i >= 0 ? "#" + (i + 1) : "Ref";
       }, rf = getRef(g), km = rf && rf.p ? (refBI(rf), rf._km) : null;
-      x += cmpL ? '<div class="jl-xv"><span>' + nr(XL) + " " + fmt(XL.t) + "</span><i>" + _L("vs", "gegen") + '</i><span class="pbt">' + nr(cmpL) + " " + fmt(cmpL.t) + "</span></div>" : '<div class="jl-xs">' + _L("First lap with sectors - the comparison starts with your next one", "Erste Runde mit Sektoren - ab der nächsten siehst du hier den Vergleich") + "</div>";
+      x += cmpL ? cmpRow(arr, cmpL) : '<div class="jl-xs">' + _L("First lap with sectors - the comparison starts with your next one", "Erste Runde mit Sektoren - ab der nächsten siehst du hier den Vergleich") + "</div>";
       for (let k = 0; k < 5; k++) {
        const d = ds[k], cc = secCol(XL.sec[k], k, bs, cmpL && cmpL.sec), w = d === null ? 0 : Math.round(Math.abs(d) / mx * 100);
        const dc = d === null ? "" : d <= 0 ? "neg" : d <= 2e3 ? "pos" : "big", kmT = km ? (k ? km[k - 1].toFixed(1) : "0") + "-" + km[k].toFixed(1) + " km" : "";
@@ -1614,7 +2141,7 @@
      if (XL) x += zoneTop(g, vlay, arr, XL);
     }
     if (s.zd !== null && s.zd !== undefined && XL && zOk(XL.z, vlay)) x = zoneDetail(g, vlay, arr, XL, s.zd);
-    s.xp.innerHTML = x;
+    s.xp.innerHTML = x + '<div class="jl-end"></div>';
    }
    const bf = me.recall("blind", 0) === 1;
    if (v > 20) {
@@ -1633,7 +2160,8 @@
    const hide = bf && mine && s.mvg && !fl && !s.gear && !s.pin;
    cls(s.bfb, "jl-b jl-bl" + (bf ? " on" : ""));
    txt(s.bfb, _L("Hide in motion: ", "Blindflug ") + (bf ? _L("on", "an") : _L("off", "aus")));
-   cls(s.box, "jl" + (s.hov ? " hov" : "") + (hide ? " hide" : "") + (fl || s.pin ? " open" : "") + (s.gear ? " gear" : "") + ((num(me.recall("x", 1)) || 1) > 55 ? " left" : ""));
+   cls(s.box, "jl" + (s.hov ? " hov" : "") + (hide ? " hide" : "") + (fl || s.pin ? " open" : "") + (s.gear ? " gear" : "") + ((num(me.recall("x", 1)) || 1) > 55 ? " left" : "") + (s.hov || fl || s.pin ? " join" : ""));
+   joinWin(s.hov || !!fl || !!s.pin);
    if (s.gear) {
     const ln = T24.lines, st = T24.state !== "idle" || now - (T24.flash || 0) < 6e3 ? T24.msg : !ln.s || !ln.f ? _L("Drive one normal lap first", "Erst eine normale Runde fahren") : !tr ? "" : on24 && auto === "24h" ? _L("24h lap: checkpoint ", "24h-Runde: Kontrollpunkt ") + L.hit + "/" + tr.cps.length : _L("TF, 24h and GP are detected automatically", "TF, 24h und GP werden automatisch erkannt");
     txt(s.s24, st);
@@ -1663,8 +2191,14 @@
  }
  const zRow = (r, mx, rec) => {
   const d = r.d, w = d === null ? 0 : Math.max(3, Math.round(Math.abs(d) / mx * 100)), dc = d === null ? "" : d <= 0 ? "neg" : d <= 500 ? "pos" : "big";
-  return '<div class="jl-xr jl-zc" data-nodrag data-z="c' + r.i + '"><span class="jl-zn' + (rec ? " rec" : "") + '">' + zNm(r.n) + '</span><span class="jl-xb' + (d === null ? " none" : "") + '"><span class="' + dc + '" style="width:' + w + '%"></span></span><span class="jl-xt jl-zz">' + (r.t === null ? "--" : fmtSec(r.t)) + '</span><span class="jl-xd ' + dc + '">' + (d === null ? "" : (Math.abs(d) < 5 ? "" : d < 0 ? "-" : "+") + (Math.abs(d) / 1e3).toFixed(2)) + "</span></div>";
+  return '<div class="jl-xr jl-zc" data-nodrag data-z="c' + r.i + '"><span class="jl-zn' + (rec ? " rec" : "") + '">' + zNm(r.n) + '</span><span class="jl-xb' + (d === null ? " none" : "") + '"><span class="' + dc + '" style="width:' + w + '%"></span></span><span class="jl-xt jl-zz jl-zd">' + (r.t === null ? "--" : fmtSec(r.t)) + "</span>" + (d === null ? "" : '<span class="jl-xt jl-zz">' + fmtSec(r.t - d) + "</span>") + '<span class="jl-xd ' + dc + '">' + (d === null ? "" : (Math.abs(d) < 5 ? "" : d < 0 ? "-" : "+") + (Math.abs(d) / 1e3).toFixed(2)) + "</span></div>";
  };
+ const cmpNm = (arr, o) => {
+  const q = o && o._l ? o._l : o, i = arr.indexOf(q);
+  return i < 0 ? _L("Best lap", "Bestrunde") : q === bestLap(arr) ? _L("Best lap", "Beste Runde") : _L("Lap", "Runde") + " #" + (i + 1);
+ };
+ const cmpRow = (arr, o) => '<div class="jl-xv"><span class="jl-vm">' + _L("Compared with", "Verglichen mit") + '</span><span class="pbt">' + cmpNm(arr, o) + "<b>" + fmt(o.t) + "</b></span></div>";
+ const zHead = o => '<div class="jl-xr jl-zq"><span>' + _L("Corner", "Kurve") + '</span><span class="jl-ps"></span><span class="jl-zz jl-zd">' + _L("This lap", "Diese Runde") + "</span>" + (o ? '<span class="jl-zz">' + o + '</span><span class="jl-xd">+ / -</span>' : '<span class="jl-xd"></span>') + "</div>";
  const zIsRec = (g, y, r) => {
   const b = getZB(g, y);
   return !!(b && r.t !== null && b[r.i] !== null && r.t <= b[r.i]);
@@ -1673,11 +2207,11 @@
   const c = zoneCmp(g, y, arr, X);
   if (!c || !c.o) return "";
   const w = me.recall("ztop", 0) === 1, v = c.rows.filter(r => r.d !== null && (w ? r.d <= -30 : r.d >= 30)).sort((a, b) => w ? a.d - b.d : b.d - a.d).slice(0, 3);
-  return '<div class="jl-zh"><div class="jl-zb' + (w ? "" : " on") + '" data-nodrag data-z="v">' + _L("Most time lost", "Am meisten verloren") + '</div><div class="jl-zb' + (w ? " on" : "") + '" data-nodrag data-z="w">' + _L("Most time gained", "Am meisten gewonnen") + "</div></div>" + (v.length ? v.map(r => zRow(r, Math.max(300, Math.abs(v[0].d)), false)).join("") : '<div class="jl-xs">' + _L("In no corner", "In keiner Kurve") + "</div>");
+  return '<div class="jl-zh"><div class="jl-zb' + (w ? "" : " on") + '" data-nodrag data-z="v">' + _L("Most time lost", "Am meisten verloren") + '</div><div class="jl-zb' + (w ? " on" : "") + '" data-nodrag data-z="w">' + _L("Most time gained", "Am meisten gewonnen") + "</div></div>" + (v.length ? zHead(cmpNm(arr, c.o)) + v.map(r => zRow(r, Math.max(300, Math.abs(v[0].d)), false)).join("") : '<div class="jl-xs">' + _L("In no corner", "In keiner Kurve") + "</div>");
  }
  function zoneList(g, y, arr, X) {
   if (!X) return '<div class="jl-xs">' + _L("Corner times start with your next complete lap.", "Kurvenzeiten gibt es ab der nächsten kompletten Runde.") + "</div>";
-  if (!zOk(X.z, y)) return '<div class="jl-xs">' + _L("No corner times for this lap. The best lap and the last 5 are kept.", "Keine Kurvenzeiten zu dieser Runde. Gespeichert werden die beste und die letzten 5.") + "</div>";
+  if (!zOk(X.z, y)) return '<div class="jl-xs">' + _L("No corner times for this lap. They are kept for the best lap and the last 5, but not for laps from older RingMate versions.", "Keine Kurvenzeiten zu dieser Runde. Es gibt sie für die beste und die letzten 5, aber nicht für Runden aus älteren RingMate-Versionen.") + "</div>";
   const c = zoneCmp(g, y, arr, X), PZ = 10, ord = me.recall("zord", 0), nr = l => "#" + (arr.indexOf(l) + 1);
   let R = c.o ? c.rows.slice() : zNames(y).map((q, i) => ({
    n: q,
@@ -1689,21 +2223,32 @@
    const w = ord === 2 ? -1 : 1, k = q => q.d === null ? -1e9 : q.d * w;
    R.sort((a, b) => k(b) - k(a));
   }
+  if (s.za) {
+   const V = (c.o ? c.rows : R).map(r => ({
+    r: r,
+    n: zNm(r.n)
+   })).sort((a, b) => a.n.localeCompare(b.n)), H = Math.ceil(V.length / 2), col = v => '<div class="jl-ac">' + v.map(q => {
+    const d = q.r.d;
+    return '<div class="jl-ai" data-nodrag data-z="c' + q.r.i + '"><span class="jl-an">' + q.n + '</span><span class="jl-ps"></span><span class="' + (d === null ? "" : d <= 0 ? "jl-g1" : "jl-g2") + '">' + (d === null ? "" : (Math.abs(d) < 5 ? "" : d < 0 ? "-" : "+") + (Math.abs(d) / 1e3).toFixed(2)) + "</span></div>";
+   }).join("") + "</div>";
+   return (c.o ? cmpRow(arr, c.o) : "") + '<div class="jl-al">' + col(V.slice(0, H)) + col(V.slice(H)) + '</div><div class="jl-zf"><div class="jl-zb" data-nodrag data-z="zu">' + _L("Back", "Zurück") + "</div></div>";
+  }
   const pg = Math.ceil(R.length / PZ);
   if (s.zp >= pg) s.zp = pg - 1;
   s.zpg = pg;
-  const mx = Math.max(300, ...R.map(r => r.d === null ? 0 : Math.abs(r.d)));
-  let h = c.o ? '<div class="jl-xv"><span>' + nr(X) + " " + fmt(X.t) + "</span><i>" + _L("vs", "gegen") + '</i><span class="pbt">' + nr(c.o) + " " + fmt(c.o.t) + "</span></div>" : '<div class="jl-xs">' + _L("First lap with corner times - the comparison starts with your next one", "Erste Runde mit Kurvenzeiten - ab der nächsten siehst du hier den Vergleich") + "</div>";
-  const show = R.slice(s.zp * PZ, s.zp * PZ + PZ);
+  let h = c.o ? cmpRow(arr, c.o) : '<div class="jl-xs">' + _L("First lap with corner times - the comparison starts with your next one", "Erste Runde mit Kurvenzeiten - ab der nächsten siehst du hier den Vergleich") + "</div>";
+  h += zHead(c.o ? cmpNm(arr, c.o) : "");
+  const show = R.slice(s.zp * PZ, s.zp * PZ + PZ), mx = Math.max(300, ...show.map(r => r.d === null ? 0 : Math.abs(r.d)));
   show.forEach(r => {
    h += zRow(r, mx, zIsRec(g, y, r));
   });
   for (let i = show.length; i < PZ && pg > 1; i++) h += '<div class="jl-xr"><span class="jl-zn">&nbsp;</span></div>';
-  h += '<div class="jl-zf">' + (c.o ? '<div class="jl-zb" data-nodrag data-z="ord">' + (ord === 1 ? _L("By track order", "Nach Strecke") : ord === 2 ? _L("By time gained", "Nach Gewinn") : _L("By time lost", "Nach Verlust")) + "</div>" : "") + '<span class="jl-ps"></span>' + (pg > 1 ? '<div class="jl-zb" data-nodrag data-z="p-1">&lt;</div><span class="jl-zp">' + (s.zp + 1) + " / " + pg + '</span><div class="jl-zb" data-nodrag data-z="p1">&gt;</div>' : "") + "</div>";
+  h += '<div class="jl-zf">' + (c.o ? '<div class="jl-zb" data-nodrag data-z="ord">' + (ord === 1 ? _L("By track order", "Nach Strecke") : ord === 2 ? _L("By time gained", "Nach Gewinn") : _L("By time lost", "Nach Verlust")) + "</div>" : "") + '<div class="jl-zb jl-zs" data-nodrag data-z="za">' + _L("All corners", "Alle Kurven") + '</div><span class="jl-ps"></span>' + (pg > 1 ? '<div class="jl-zb" data-nodrag data-z="p-1">&lt;</div><span class="jl-zp">' + (s.zp + 1) + " / " + pg + '</span><div class="jl-zb" data-nodrag data-z="p1">&gt;</div>' : "") + "</div>";
+  if (c.o) h += '<div class="jl-xf jl-leg"><span class="jl-g1">' + _L("Green", "Grün") + "</span><i>" + _L("this lap was faster", "diese Runde war schneller") + '</i><span class="jl-g2">' + _L("Red", "Rot") + "</span><i>" + _L("slower", "langsamer") + "</i>" + "</div>" + (c.rows.some(r => zIsRec(g, y, r)) ? '<div class="jl-xf jl-leg"><span class="jl-k2">' + _L("Purple", "Lila") + "</span><i>" + _L("your record in this corner", "dein Rekord in dieser Kurve") + "</i></div>" : "");
   const b = getZB(g, y);
   if (b && b.every(v => v !== null)) {
    const tb = b.reduce((p, q) => p + q, 0), B = bestLap(arr);
-   h += '<div class="jl-xf"><span><span class="jl-zn rec jl-zl">' + _L("Purple", "Lila") + "</span>" + _L(" = your record for this corner", " = dein Rekord in dieser Kurve") + '</span></div><div class="jl-xf"><span>' + _L("All records combined", "Alle Rekorde zusammen") + "</span><b>" + fmt(tb) + (B && tb < B.t - 50 ? "  (" + fmtS(tb - B.t) + ")" : "") + "</b></div>";
+   h += '<div class="jl-xf"><span>' + _L("All records combined", "Alle Rekorde zusammen") + "</span><b>" + fmt(tb) + (B && tb < B.t - 50 ? "  (" + fmtS(tb - B.t) + ")" : "") + "</b></div>";
   }
   return h;
  }
@@ -1736,16 +2281,79 @@
   return h;
  }
  function zoneDetail(g, y, arr, X, i) {
-  const nm = zNames(y), T = getTR(g), nr = l => "#" + (arr.indexOf(l) + 1), o = traceCmp(g, y, arr, X), A = T[X.at] ? zoneTrace(T[X.at], i) : null, B = A && o ? zoneTrace(T[o.at], i) : null, cm = B ? o : null;
-  let h = '<div class="jl-zt"><div class="jl-zb" data-nodrag data-z="zb">' + _L("Back", "Zurück") + '</div><span class="jl-ps"></span><div class="jl-zb" data-nodrag data-z="zn-1">&lt;</div><div class="jl-zb jl-zl2" data-nodrag data-z="zn1">&gt;</div></div>';
+  const nm = zNames(y), T = getTR(g), lin = me.recall("zlin", 0) === 1, G = getLN(g), o = (lin && G[X.at] ? bestLap(arr.filter(l => l !== X && T[l.at] && G[l.at] && zOk(l.z, y))) : null) || traceCmp(g, y, arr, X), A = T[X.at] ? zoneTrace(T[X.at], i) : null, B = A && o ? zoneTrace(T[o.at], i) : null, cm = B ? o : null;
+  let h = '<div class="jl-zt"><div class="jl-zb" data-nodrag data-z="zb">' + _L("Back", "Zurück") + "</div>" + (s.za ? "" : '<div class="jl-zb" data-nodrag data-z="za">' + _L("All corners", "Alle Kurven") + "</div>") + '<span class="jl-ps"></span><div class="jl-zb" data-nodrag data-z="zn-1">&lt;</div><div class="jl-zb jl-zl2" data-nodrag data-z="zn1">&gt;</div></div>';
   const d = cm && X.z[i] !== null && cm.z[i] !== null ? X.z[i] - cm.z[i] : null;
   h += '<div class="jl-xh"><span' + (zIsRec(g, y, {
    i: i,
    t: X.z[i]
   }) ? ' class="jl-rc"' : "") + ">" + zNm(nm[i]) + '</span><b class="' + (d === null ? "" : d <= 0 ? "jl-g1" : "jl-g2") + '">' + (d === null ? "" : fmtS(d)) + "</b></div>";
   if (!A) return h + '<div class="jl-xs">' + _L("No recording for this lap. The 2 fastest and the last 2 laps are kept.", "Zu dieser Runde gibt es keine Aufzeichnung. Gespeichert werden die 2 schnellsten und die 2 letzten Runden.") + "</div>";
-  h += '<div class="jl-xv"><span>' + nr(X) + " " + fmtSec(X.z[i]) + "</span>" + (cm ? "<i>" + _L("vs", "gegen") + '</i><span class="pbt">' + nr(cm) + " " + fmtSec(cm.z[i]) + "</span>" : "") + "</div>";
+  h += '<div class="jl-xv"><span class="jl-vm">' + _L("This lap", "Diese Runde") + "<b>" + fmtSec(X.z[i]) + " s</b></span>" + (cm ? '<span class="pbt">' + cmpNm(arr, cm) + "<b>" + fmtSec(cm.z[i]) + " s</b></span>" : "") + "</div>";
   if (!cm) h += '<div class="jl-xs">' + _L("The comparison starts with your next complete lap", "Ab der nächsten kompletten Runde siehst du hier den Vergleich") + "</div>";
+  const LA = lin ? zoneLine(G[X.at], i) : null, idA = lin && IDT[0] !== "", idl = idA && me.recall("zideal", 0) === 1, ID = idl && LA ? idealFor(LA, y) : null, LB = !idl && LA && cm ? zoneLine(G[cm.at], i) : null, mi = r => {
+   let k = 0;
+   r.z.forEach((q, j) => {
+    if (q[0] < r.z[k][0]) k = j;
+   });
+   return k;
+  }, ck = (r, l) => Math.max(0, Math.min(l.b - l.a - 1, mi(r))), D = LB ? lDiff(LA, LB, ck(A, LA)) : ID ? lDiff(LA, {
+   p: [].concat.apply([], ID)
+  }, ck(A, LA)) : null, bf = (l, r, R) => [ brakeOn(T[R.at], i, mi(r)), fullAt(T[R.at], i, mi(r)) ].map(v => v === null ? null : l.a + v / TS), MA = LA ? bf(LA, A, X) : null, MB = LB ? bf(LB, B, cm) : [ null, null ], sB = cm ? cm === bestLap(arr) ? _L("Best", "Beste") : "#" + (arr.indexOf(cm) + 1) : "", oB = [ 0, 1 ].filter(j => MA && MB[j] !== null && (MA[j] === null || Math.abs(MB[j] - LB.a - (MA[j] - LA.a)) * TS >= 2.5)), MK = LA ? {
+   id: ID,
+   b: oB.map(j => MB[j]),
+   g: [ LA.a > 0 ? LA.a : null, LA.b < LA.p.length ? LA.b : null ].filter(q => q !== null),
+   r: zonePed(T[X.at], i, LA.p.length),
+   q: LB ? zonePed(T[cm.at], i, LB.p.length) : null,
+   t: [ {
+    i: LA.a + ck(A, LA),
+    t: A.z[mi(A)][0] + " km/h",
+    c: "jl-lt1"
+   } ].concat(MA[0] !== null ? [ {
+    i: MA[0],
+    t: _L("Braking", "Bremsen"),
+    c: "jl-lt2"
+   } ] : [], MA[1] !== null ? [ {
+    i: MA[1],
+    t: _L("Full throttle", "Vollgas"),
+    c: "jl-lt3"
+   } ] : [], oB.map(j => ({
+    i: MB[j],
+    P: LB.p,
+    t: (j ? _L("Full throttle", "Vollgas") : _L("Braking", "Bremsen")) + " " + sB,
+    c: "jl-lt4"
+   })), LA.a > 3 ? [ {
+    i: LA.a - 3,
+    t: zNm(nm[i - 1]),
+    c: "jl-lt0"
+   } ] : [], LA.b < LA.p.length - 3 ? [ {
+    i: LA.b + 3,
+    t: zNm(nm[i + 1]),
+    c: "jl-lt0"
+   } ] : [])
+  } : null, view = () => lView(LA, LB, ck(A, LA), LB ? ck(B, LB) : 0, s.zk || 0, D ? D.mi : null, s.pn, MK), V = LA ? view() : null;
+  s.mp = V ? {
+   w: V.w,
+   f: () => view().i
+  } : null;
+  h += '<div class="jl-zt jl-zt2"><div class="jl-zb' + (lin ? "" : " on") + '" data-nodrag data-z="d0">' + _L("Speed", "Tempo") + '</div><div class="jl-zb' + (lin ? " on" : "") + '" data-nodrag data-z="d1">' + _L("Line", "Linie") + "</div>" + (idA && V ? '<div class="jl-zb' + (idl ? " on" : "") + '" data-nodrag data-z="id">Ideal</div>' : "") + '<span class="jl-ps"></span>' + (V && (s.zk || s.pn[0] || s.pn[1]) ? '<div class="jl-zb" data-nodrag data-z="k0">' + _L("Center", "Mitte") + "</div>" : "") + (V ? '<div class="jl-zb' + (V.out ? '" data-z="k-1' : " off") + '" data-nodrag>-</div><div class="jl-zb jl-zl2' + (V.can ? '" data-z="k1' : " off") + '" data-nodrag>+</div>' : "") + "</div>";
+  const low = (a, b) => row(_L("Slowest point", "Langsamste Stelle"), a + (b !== null ? " / " + b : "") + " km/h"), row = (t, v) => '<div class="jl-xf"><span>' + t + "</span><b>" + v + "</b></div>", dm = (t, a, b) => {
+   if (a === null || b === null) return "";
+   const q = Math.round((a - b) / 5) * 5;
+   return row(t, q === 0 ? _L("same", "gleich") : Math.abs(q) + " m " + (q > 0 ? _L("later", "später") : _L("earlier", "früher")));
+  }, leg = '<div class="jl-cl2"><span class="jl-k1">' + _L("White", "Weiß") + '</span><span class="jl-k3">' + _L("this lap", "diese Runde") + "</span>" + (cm ? '<span class="jl-k2">' + _L("Purple", "Lila") + '</span><span class="jl-k3">' + _L("reference", "Vergleich") + "</span>" : "") + "</div>";
+  if (lin) {
+   if (!V) return h + '<div class="jl-xs">' + _L("No line for this lap yet. It is recorded from your next complete lap on.", "Zu dieser Runde gibt es noch keine Linie. Ab der nächsten kompletten Runde ist sie dabei.") + "</div>";
+   h += '<div class="jl-ch jl-c3" data-nodrag>' + V.i + "</div>" + '<div class="jl-cl2"><span class="jl-k1">' + _L("White", "Weiß") + '</span><span class="jl-k3">' + _L("this lap", "diese Runde") + '</span><span class="jl-k4">' + _L("Red", "Rot") + '</span><span class="jl-k3">' + _L("Braking", "Bremsen") + '</span><span class="jl-k5">' + _L("Green", "Grün") + '</span><span class="jl-k3">' + _L("Full throttle", "Vollgas") + "</span></div>" + (LB ? '<div class="jl-cl2"><span class="jl-k2">' + _L("Purple", "Lila") + '</span><span class="jl-k3">' + cmpNm(arr, cm) + '</span><span class="jl-k2">' + _L("Dashed", "Gestrichelt") + '</span><span class="jl-k3">' + _L("Braking", "Bremsen") + "</span></div>" : "") + '<div class="jl-cl2"><span class="jl-k1">' + _L("Circle", "Kreis") + '</span><span class="jl-k3">' + _L("slowest point", "langsamste Stelle") + '</span><span class="jl-k1">' + _L("Grey", "Grau") + '</span><span class="jl-k3">' + _L("corner starts / ends", "Kurve beginnt / endet") + "</span></div>";
+   if (idl) h += ID ? '<div class="jl-cl2"><span class="jl-k6">' + _L("Yellow", "Gelb") + '</span><span class="jl-k3">' + _L("ideal line of the game, for reference only", "Ideallinie vom Spiel, nur zur Orientierung") + "</span></div>" : '<div class="jl-xs">' + _L("No ideal line for this corner", "Für diese Kurve gibt es keine Ideallinie") + "</div>";
+   if (cm && !LB && !idl) h += '<div class="jl-xs">' + _L("A second lap with a line is needed to compare", "Zum Vergleich fehlt noch eine zweite Runde mit Linie") + "</div>";
+   if (LB && traceCmp(g, y, arr, X) !== cm) h += '<div class="jl-xs">' + _L("Compared with your fastest lap that already has a line", "Verglichen mit deiner schnellsten Runde, die schon eine Linie hat") + "</div>";
+   if (LB || ID) {
+    const m = D.d.toFixed(1) + " m ";
+    h += row(_L("At the slowest point", "An der langsamsten Stelle"), D.w === 0 ? _L("same line", "gleiche Linie") : m + (D.w === 1 ? _L("further inside", "weiter innen") : D.w === 2 ? _L("further outside", "weiter außen") : D.w === 3 ? _L("further right", "weiter rechts") : _L("further left", "weiter links"))) + row(_L("Biggest gap", "Größter Abstand"), D.mx.toFixed(1) + " m") + (ID ? "" : dm(_L("Brake point", "Bremspunkt"), MA[0] === null ? null : (MA[0] - LA.a) * TS, MB[0] === null ? null : (MB[0] - LB.a) * TS) + dm(_L("Full throttle", "Vollgas"), MA[1] === null ? null : (MA[1] - LA.a) * TS, MB[1] === null ? null : (MB[1] - LB.a) * TS));
+   }
+   return h + low(A.z[mi(A)][0], B && !idl ? B.z[mi(B)][0] : null);
+  }
   const la = Math.min(A.lead, B ? B.lead : 99), n0 = B ? B.z.length : A.z.length;
   A.n0 = n0;
   if (B) B.n0 = n0;
@@ -1758,17 +2366,51 @@
   h += box(_L("THROTTLE", "GAS"), zArea(c(A, 1), "jl-ag") + (B ? zLine(c(B, 1), -2, 104, "jl-lr") : ""), "jl-c2");
   h += box(_L("BRAKE", "BREMSE"), zArea(c(A, 2), "jl-ab") + (B ? zLine(c(B, 2), -2, 104, "jl-lr") : ""), "jl-c2");
   const S = r => ({
-   b: brakeAt(r),
+   b: brakeOn(T[r === A ? X.at : o.at], i, mi(r)),
    m: Math.min.apply(null, r.z.map(q => q[0])),
    e: r.z[r.z.length - 1][0]
-  }), a = S(A), b = B ? S(B) : null, row = (t, v) => '<div class="jl-xf"><span>' + t + "</span><b>" + v + "</b></div>";
-  h += '<div class="jl-cl2"><span class="jl-k1">' + _L("White", "Weiß") + '</span><span class="jl-k3">' + _L("this lap", "diese Runde") + "</span>" + (cm ? '<span class="jl-k2">' + _L("Purple", "Lila") + '</span><span class="jl-k3">' + _L("reference", "Vergleich") + "</span>" : "") + "</div>";
-  if (b && a.b !== null && b.b !== null) {
-   const q = Math.round((a.b - b.b) / 5) * 5;
-   h += row(_L("Brake point", "Bremspunkt"), q === 0 ? _L("same", "gleich") : Math.abs(q) + " m " + (q > 0 ? _L("later", "später") : _L("earlier", "früher")));
-  }
-  h += row(_L("Slowest point", "Langsamste Stelle"), a.m + (b ? " / " + b.m : "") + " km/h") + row(_L("Speed at the end", "Tempo am Ende"), a.e + (b ? " / " + b.e : "") + " km/h");
+  }), a = S(A), b = B ? S(B) : null;
+  h += leg;
+  if (b) h += dm(_L("Brake point", "Bremspunkt"), a.b, b.b);
+  h += low(a.m, b ? b.m : null) + row(_L("Speed at the end", "Tempo am Ende"), a.e + (b ? " / " + b.e : "") + " km/h");
   return h;
+ }
+ function joinWin(on) {
+  const b = s.box, x = s.xp, set = (e, v) => {
+   if (e.__mh !== v) {
+    e.__mh = v;
+    e.style.minHeight = v;
+   }
+  };
+  if (!on) {
+   set(b, "");
+   return;
+  }
+  const l = x.lastElementChild, f = b.offsetWidth / 16.5;
+  if (!l || !l.offsetTop) return;
+  const H = Math.ceil(Math.max(s.list.offsetTop + s.list.offsetHeight + 2, l.offsetTop + 3 + f * .5));
+  set(b, H + "px");
+  set(x, H + "px");
+ }
+ function mapHome() {
+  s.zk = 0;
+  s.pn = [ 0, 0 ];
+  s.sig = "";
+ }
+ function setHov(on) {
+  s.hov = on;
+  if (!on && !s.pin && !s.md && (s.zk || s.pn[0] || s.pn[1])) mapHome();
+  const fl = !!(s.flash && Date.now() < s.flash.until), op = on || fl || !!s.pin, c = (n, v) => {
+   if (v) s.box.classList.add(n); else s.box.classList.remove(n);
+  };
+  c("join", op);
+  c("open", fl || !!s.pin);
+  c("hov", on);
+  if (op && s.xp.__mh && s.box.__mh !== s.xp.__mh) {
+   s.box.__mh = s.xp.__mh;
+   s.box.style.minHeight = s.xp.__mh;
+  }
+  if (!op) joinWin(false);
  }
  function attach(root) {
   if (s && !s.closed && s.root === root) return s;
@@ -1813,6 +2455,8 @@
   s.zp = 0;
   s.zpg = 1;
   s.zd = null;
+  s.za = 0;
+  s.pn = [ 0, 0 ];
   s.pg = 0;
   s.sel = null;
   s.lv = 0;
@@ -1844,24 +2488,73 @@
     s.sig = "";
    }
   });
+  const onMap = e => {
+   let t = e.target;
+   while (t && t !== s.xp) {
+    if (t.classList && t.classList.contains("jl-c3")) return t;
+    t = t.parentElement;
+   }
+   return null;
+  };
+  s.xp.addEventListener("mousedown", e => {
+   const m = e.button === 0 && s.mp ? onMap(e) : null;
+   if (!m) return;
+   const r = m.getBoundingClientRect();
+   s.md = {
+    x: e.clientX,
+    y: e.clientY,
+    p: s.pn.slice(),
+    k: s.mp.w / Math.max(1, r.width),
+    at: 0
+   };
+   e.preventDefault();
+  });
+  s.dmv = e => {
+   const d = s.md;
+   if (!d || !s.mp) return;
+   const n = Date.now();
+   if (n - d.at < 30) return;
+   d.at = n;
+   s.pn = [ d.p[0] - (e.clientX - d.x) * d.k, d.p[1] - (e.clientY - d.y) * d.k ];
+   const m = s.xp.getElementsByClassName("jl-c3")[0];
+   if (m) m.innerHTML = s.mp.f();
+  };
+  s.dup = () => {
+   if (!s.md) return;
+   s.md = null;
+   s.sig = "";
+   if (!s.over) setHov(false);
+  };
+  document.addEventListener("mousemove", s.dmv);
+  document.addEventListener("mouseup", s.dup);
+  s.xp.addEventListener("wheel", e => {
+   if (!s.mp || !onMap(e)) return;
+   const d = e.deltaY < 0 ? 1 : -1, b = s.xp.querySelector('[data-z="' + (d > 0 ? "k1" : "k-1") + '"]');
+   if (b) {
+    s.zk = Math.max(0, (s.zk || 0) + d);
+    if (!s.zk) s.pn = [ 0, 0 ];
+    s.sig = "";
+   }
+   if (e.preventDefault) e.preventDefault();
+  });
   let hv = 0;
   root.addEventListener("mouseenter", () => {
+   s.over = true;
    s.lv = 0;
    if (hv) {
     clearTimeout(hv);
     hv = 0;
    }
-   s.box.classList.add("hov");
-   s.hov = true;
+   setHov(true);
   });
   root.addEventListener("mouseleave", () => {
+   s.over = false;
    s.lv = Date.now();
    if (hv) clearTimeout(hv);
    hv = setTimeout(() => {
     hv = 0;
-    s.hov = false;
-    s.box.classList.remove("hov");
-   }, 350);
+    if (!s.md) setHov(false);
+   }, 60);
   });
   let dn = null;
   const top = q(".jl-pin");
@@ -1878,22 +2571,33 @@
    if (m > 5) return;
    s.pin = !s.pin;
    s.pinS = false;
-   if (!s.pin) {
-    s.hov = false;
-    s.box.classList.remove("hov");
-   }
+   if (!s.pin) setHov(false);
   });
   s.xp.addEventListener("click", e => {
    let t = e.target;
    while (t && t !== s.xp && !(t.getAttribute && t.getAttribute("data-z"))) t = t.parentElement;
    if (!t || t === s.xp) return;
    const z = t.getAttribute("data-z");
-   if (/^c\d+$/.test(z)) s.zd = +z.slice(1); else if (z === "zb") s.zd = null; else if (z === "zn-1" || z === "zn1") {
+   if (/^(c\d+|zn|zb|za|k0)/.test(z)) {
+    s.zk = 0;
+    s.pn = [ 0, 0 ];
+   }
+   if (/^c\d+$/.test(z)) s.zd = +z.slice(1); else if (z === "id") me.remember("zideal", me.recall("zideal", 0) === 1 ? 0 : 1); else if (z === "d0" || z === "d1") {
+    me.remember("zlin", z === "d1" ? 1 : 0);
+    mapHome();
+   } else if (z === "k1" || z === "k-1") {
+    s.zk = Math.max(0, (s.zk || 0) + (z === "k1" ? 1 : -1));
+    if (!s.zk) s.pn = [ 0, 0 ];
+   } else if (z === "k0") {} else if (z === "zb") s.zd = null; else if (z === "za") {
+    s.za = 1;
+    s.zd = null;
+   } else if (z === "zu") s.za = 0; else if (z === "zn-1" || z === "zn1") {
     const n = ZL[s.y].g.length + 1;
     s.zd = (s.zd + (z === "zn1" ? 1 : -1) + n) % n;
-   } else if (z === "v" || z === "w") me.remember("ztop", z === "w" ? 1 : 0); else if (z === "t0" || z === "t1") {
-    me.remember("ztab", z === "t1" ? 1 : 0);
+   } else if (z === "v" || z === "w") me.remember("ztop", z === "w" ? 1 : 0); else if (/^t[012]$/.test(z)) {
+    me.remember("ztab", +z[1]);
     s.zp = 0;
+    s.za = 0;
    } else if (z === "ord") {
     me.remember("zord", [ 2, 0, 1 ][me.recall("zord", 0)] || 0);
     s.zp = 0;
@@ -1967,6 +2671,8 @@
   x.closed = true;
   clearInterval(x.timer);
   clearInterval(x.t24);
+  document.removeEventListener("mousemove", x.dmv);
+  document.removeEventListener("mouseup", x.dup);
   try {
    x.mv && x.mv.stop();
   } catch (e) {}
@@ -2009,7 +2715,7 @@
   bar: ".jl-h",
   last: ".jl-g",
   t: [ "RingMate - Rundenzeiten", "RingMate - Lap times" ],
-  r: [ [ "Strecken", "Layouts", "TF, 24h und GP werden automatisch erkannt. Ein Teleport beendet die laufende Runde.", "TF, 24h and GP are detected automatically. A teleport ends the running lap." ], [ "Delta", "Delta", "Zeit gegen deine beste Runde mit diesem Auto auf dieser Strecke.", "Time against your best lap with this car on this layout." ], [ "Klick auf das Delta", "Click the delta", "Lässt die Auswertung offen. Noch ein Klick schließt sie.", "Keeps the analysis open. Click again to close it." ], [ "Runde anklicken", "Click a lap", "Zeigt Sektoren und Kurven dieser Runde. Lila heißt Rekord.", "Shows its sectors and corners. Purple means record." ], [ "Gespeichert", "Saved", "Die letzten 200 Runden je Auto und Strecke, dazu immer die 25 schnellsten.", "The last 200 laps per car and layout, plus always the 25 fastest." ], [ "Kurve anklicken", "Click a corner", "Zeigt Tempo, Gas und Bremse gegen deine schnellste andere Runde. Gespeichert werden die 2 schnellsten und die 2 letzten Runden.", "Shows speed, throttle and brake against your fastest other lap. The 2 fastest and the last 2 laps are kept." ], [ "Kurvenzeiten", "Corner times", "Die beste und die letzten 5 Runden, für die 10 zuletzt gefahrenen Autos. Kurvenrekorde bleiben.", "The best lap and the last 5, for your 10 most recent cars. Corner records stay." ], [ "Leeren", "Clear", "Steckt hinter den drei Punkten. Löscht die Rundenliste, die du gerade siehst.", "Behind the three dots. Deletes the lap list you are looking at." ] ]
+  r: [ [ "Strecken", "Layouts", "TF, 24h und GP werden automatisch erkannt. Ein Teleport beendet die laufende Runde.", "TF, 24h and GP are detected automatically. A teleport ends the running lap." ], [ "Delta", "Delta", "Zeit gegen deine beste Runde mit diesem Auto auf dieser Strecke.", "Time against your best lap with this car on this layout." ], [ "Klick auf das Delta", "Click the delta", "Lässt die Auswertung offen. Noch ein Klick schließt sie.", "Keeps the analysis open. Click again to close it." ], [ "Runde anklicken", "Click a lap", "Zeigt Sektoren und Kurven dieser Runde. Lila heißt Rekord.", "Shows its sectors and corners. Purple means record." ], [ "Kurven", "Corners", "Links die Zeit der Runde, die oben groß steht. Daneben die Vergleichsrunde, meist deine beste. Grün: Die Runde oben war hier schneller. Rot: Sie war langsamer.", "Left is the time of the lap shown in big at the top. Next to it the lap it is compared with, usually your best. Green: the lap at the top was faster here. Red: it was slower." ], [ "Kurve anklicken", "Click a corner", "Tempo zeigt Tempo, Gas und Bremse. Linie zeigt auf einer Karte, wo du gefahren bist. Alle Kurven zeigt alle Namen auf einer Seite.", "Speed shows speed, throttle and brake. Line shows on a map where you drove. All corners shows all names on one page." ], [ "Linie", "Line", "Weiß ist die Runde, die du gerade anschaust. Straße rot: da hast du gebremst. Straße grün: da hast du Vollgas gegeben. Lila ist die Vergleichsrunde. Lila gestrichelt neben der Straße: da hast du in ihr gebremst. Lila Strich: ab da Bremsen oder Vollgas. Kreis: langsamste Stelle. Grauer Strich: Kurve beginnt oder endet. Karte ziehen verschiebt sie, das Mausrad zoomt.", "White is the lap you are looking at. Red road: you were braking. Green road: you were at full throttle. Purple is the lap it is compared with. Dashed purple next to the road: you were braking in that lap. Purple bar: braking or full throttle from here. Circle: slowest point. Grey bar: corner starts or ends. Drag the map to move it, use the wheel to zoom." ], [ "Reifen", "Tyres", "Höchste Reifen- und Bremstemperatur jeder Runde und wie sich Temperatur und Druck entwickelt haben. Grün heißt: Reifen und Druck sind im besten Bereich. Den gibt das Spiel für jeden Reifen selbst vor.", "Highest tyre and brake temperature of each lap and how temperature and pressure developed. Green means tyre and pressure are in the best range. The game itself sets that range for each tyre." ], [ "Gespeichert", "Saved", "Alles wird von allein gespeichert. Je Auto und Strecke die letzten 200 Runden und die 25 schnellsten. Kurvenzeiten und Reifen: die beste und die letzten 5. Tempo und Linie: die 2 schnellsten und die 2 letzten. Kurvenrekorde bleiben.", "Everything is saved automatically. Per car and layout the last 200 laps and the 25 fastest. Corner times and tyres: the best lap and the last 5. Speed and line: the 2 fastest and the last 2. Corner records stay." ], [ "Blindflug", "Hide in motion", "Steckt hinter den drei Punkten. Das Fenster verschwindet beim Fahren und kommt nach jeder Runde und im Stand wieder. Gemessen wird trotzdem alles.", "Behind the three dots. The window hides while you drive and comes back after each lap and when you stop. Everything is still timed." ], [ "Leeren", "Clear", "Auch hinter den drei Punkten. Löscht die Rundenliste, die du gerade siehst.", "Also behind the three dots. Deletes the lap list you are looking at." ] ]
  };
  function rmHelp(root, CF) {
   try {
@@ -2060,7 +2766,30 @@
    log("Error: help " + e);
   }
  }
+ function rmFont(el, id) {
+  let n = 0;
+  const iv = setInterval(() => {
+   if (++n > 20 || !el || !el.isConnected && n > 3) {
+    clearInterval(iv);
+    return;
+   }
+   try {
+    const f = window.getComputedStyle(el).fontFamily;
+    if (!f) return;
+    clearInterval(iv);
+    const k = "rm-font-" + id;
+    if (document.getElementById(k)) return;
+    const s = document.createElement("style");
+    s.id = k;
+    s.textContent = "#" + id + " button" + (id === "ringmate-hud" ? ",#rm-chatbar button" : "") + "{font-family:" + f + " !important;}";
+    (document.head || document.body).appendChild(s);
+   } catch (e) {
+    clearInterval(iv);
+   }
+  }, 300);
+ }
  me.mount(r => {
+  rmFont(r, "ringmate-laps");
   _L("", "");
   const h = {
    r: r,
@@ -2089,5 +2818,5 @@
   clearInterval(h.t);
   detach(h.x);
  });
- log("v1.4.0 loaded");
+ log("v1.5.0 loaded");
 })();

@@ -1,3 +1,8 @@
+/* RingMate 1.5.0 - ringmate-corners - Your Nordschleife Co-Driver (Assetto Corsa EVO)
+   (c) 2026 Kwaarckmoon. Free to use. Please do not re-upload, share modified versions or sell.
+   License: https://github.com/Kwaarckmoon/RingMate/blob/main/LICENSE
+   Official: https://github.com/Kwaarckmoon/RingMate
+   Unofficial fan project, not affiliated with KUNOS Simulazioni. */
 #ringmate-corners{position:absolute;left:41%;top:12%;pointer-events:auto;font-size:16px;color:#eef1f4;}
 #ringmate-corners .jc{position:relative;width:18em;box-sizing:border-box;background-color:rgba(13,17,22,.86);border:1px solid #2a3139;border-radius:.55em;padding:.4em .8em .45em;text-align:center;transition:opacity .2s;}
 #ringmate-corners .jc-no{opacity:0;}

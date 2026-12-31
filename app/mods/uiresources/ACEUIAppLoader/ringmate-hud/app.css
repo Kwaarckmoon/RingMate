@@ -1,3 +1,8 @@
+/* RingMate 1.5.0 - ringmate-hud - Your Nordschleife Co-Driver (Assetto Corsa EVO)
+   (c) 2026 Kwaarckmoon. Free to use. Please do not re-upload, share modified versions or sell.
+   License: https://github.com/Kwaarckmoon/RingMate/blob/main/LICENSE
+   Official: https://github.com/Kwaarckmoon/RingMate
+   Unofficial fan project, not affiliated with KUNOS Simulazioni. */
 #ringmate-hud{position:absolute;left:18%;top:34%;pointer-events:auto;font-size:16px;color:#eef1f4;}
 #ringmate-hud .jpb{width:17em;box-sizing:border-box;background-color:rgba(13,17,22,.95);border:1px solid #232a31;border-radius:.55em;padding:0 0 .5em;}
 #ringmate-hud .jph{display:flex;flex-direction:row;justify-content:space-between;align-items:center;padding:.35em .45em .35em .7em;background-color:#161b21;border-radius:.55em .55em 0 0;font-size:.8em;font-weight:bold;letter-spacing:.06em;color:#dfe4ea;}
@@ -34,6 +39,7 @@
 #rm-chatbar .cb-b:hover{background-color:#34424d;}
 #rm-chatbar .rmq{display:flex;align-items:center;justify-content:center;width:1.4em;height:1.4em;margin-left:.25em;font-size:1em;font-weight:bold;border-radius:50%;background-color:#1f6feb55;color:#cfe3ff;flex:0 0 auto;pointer-events:auto;}
 #rm-chatbar .rmq:hover{background-color:#1f6feb;color:#ffffff;}
+#ringmate-hud button,#rm-chatbar button{font-family:inherit;}
 
 #ringmate-hud .rmq{display:flex;align-items:center;justify-content:center;width:1.4em;height:1.4em;margin-left:.25em;font-size:.8em;font-weight:bold;border-radius:50%;background-color:#1f6feb55;color:#cfe3ff;flex:0 0 auto;}
 #ringmate-hud .rmq:hover{background-color:#1f6feb;color:#ffffff;}

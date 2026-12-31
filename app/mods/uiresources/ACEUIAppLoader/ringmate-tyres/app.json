@@ -1,7 +1,8 @@
 {
   "name": "ringmate-tyres",
   "title": "RingMate - Tyres",
-  "version": "1.3.0",
+  "author": "Kwaarckmoon",
+  "version": "1.5.0",
   "pages": [
     "hud.html"
   ],

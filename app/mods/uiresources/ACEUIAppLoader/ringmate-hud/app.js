@@ -1,5 +1,8 @@
-// RingMate 1.4.0 - ringmate-hud - Your Nordschleife Co-Driver (Assetto Corsa EVO)
-// (c) 2026 Kwaarckmoon. Free to use, see LICENSE. Unofficial, not affiliated with KUNOS Simulazioni.
+// RingMate 1.5.0 - ringmate-hud - Your Nordschleife Co-Driver (Assetto Corsa EVO)
+// (c) 2026 Kwaarckmoon. Free to use. Please do not re-upload, share modified versions or sell.
+// License: https://github.com/Kwaarckmoon/RingMate/blob/main/LICENSE
+// Official: https://github.com/Kwaarckmoon/RingMate
+// Unofficial fan project, not affiliated with KUNOS Simulazioni.
 (function() {
  "use strict";
  let _lg = "en", _lt = 0;
@@ -13,6 +16,54 @@
   }
   return _lg === "de" ? de : en;
  }
+ (function() {
+  if (window.__rmSave) return;
+  const S = window.__rmSave = {
+   t: 0,
+   l: 0,
+   n: 0,
+   ms: 0,
+   e: 0
+  };
+  setInterval(() => {
+   if (S.e > 3) return;
+   try {
+    const H = window.HUD, P = ACEUIAppLoader.persist;
+    if (!H || !P || typeof H.elementModified !== "function" || typeof P.writeStore !== "function") return;
+    if (!H.__rmSave) {
+     const o = H.elementModified;
+     H.elementModified = function(id, d) {
+      try {
+       if (/^hud_ringmate/.test(id) && !/\.(ztab|zlin|zideal|zord|ztop|sort|slot|tab|day|welt)$/.test(id)) {
+        const r = P.readHud ? P.readHud(id) : null;
+        if (!r || JSON.stringify(r) !== JSON.stringify(d)) S.t = Date.now();
+       }
+      } catch (e) {
+       S.t = Date.now();
+      }
+      return o.apply(this, arguments);
+     };
+     H.__rmSave = 1;
+    }
+    const n = Date.now(), c = window.ModelCurrentCar, fast = !!c && c.display_speed_kmh > 15;
+    if (!S.t || n - S.l < (fast ? 3e4 : 2e3) || n - S.t < 2500 && n - S.l < 6e4) return;
+    const k = H.storageKey, D = H.StoredData, old = typeof k === "string" && k ? P.readStore(k) : null, cnt = d => {
+     let z = 0;
+     for (const a in d.layouts) z += Object.keys(d.layouts[a].elements || {}).length;
+     return z;
+    };
+    S.t = 0;
+    if (!old || !old.layouts || !D || !D.layouts || cnt(D) < cnt(old)) return;
+    const a = performance.now();
+    P.writeStore(k, D);
+    S.l = n;
+    S.n++;
+    S.ms = performance.now() - a;
+   } catch (e) {
+    S.e++;
+   }
+  }, 1e3);
+ })();
  var me = ACEUIAppLoader.app("ringmate-hud");
  function log(m) {
   if (window.RM_DEBUG || /^(Error|Light|High beam|Indicator|Lap |New reference|Finish line|Wrong-way|Slow car|v\d)/.test(m)) {
@@ -60,7 +111,7 @@
   var p = el;
   while (p && p !== document.body) {
    var id = (p.id || "").toLowerCase();
-   if (id === "ringmate-hud" || id.indexOf("acedabowanui") >= 0 || id.indexOf("aceuiapploader") >= 0 || id.indexOf("dabowan") >= 0) return true;
+   if (id === "ringmate-hud" || id === "rm-chatbar" || id === "rm-help" || id.indexOf("acedabowanui") >= 0 || id.indexOf("aceuiapploader") >= 0 || id.indexOf("dabowan") >= 0) return true;
    p = p.parentElement;
   }
   return false;
@@ -241,8 +292,59 @@
   };
   put("p" + n, JSON.stringify(o));
   put("act", n);
+  liveSet(o.pos);
   log("Profil " + n + " gespeichert: " + JSON.stringify(o));
  }
+ var live = null;
+ function liveGet() {
+  if (!live) {
+   try {
+    live = JSON.parse(getS("live") || "null");
+   } catch (e) {
+    live = null;
+   }
+   if (!live || typeof live !== "object") {
+    var o = profRead(get("act", 0));
+    live = o && o.pos || {};
+   }
+  }
+  return live;
+ }
+ function liveSet(p) {
+  live = {};
+  for (var k in p || {}) live[k] = p[k];
+  put("live", JSON.stringify(live));
+ }
+ var dragAt = null;
+ function liveCheck() {
+  if (!dragAt || !(get("act", 0) > 0)) return;
+  var L = liveGet(), ch = false;
+  for (var i = 0; i < list.length; i++) {
+   var k = list[i].k, p = posOf(list[i].el), a = dragAt[k], n = JSON.stringify(p);
+   if (a !== undefined && a !== n && JSON.stringify(L[k]) !== n && (p.l || p.t || p.r || p.b)) {
+    L[k] = p;
+    ch = true;
+   }
+  }
+  if (ch) liveSet(L);
+ }
+ document.addEventListener("mousedown", function() {
+  try {
+   dragAt = {};
+   for (var i = 0; i < list.length; i++) dragAt[list[i].k] = JSON.stringify(posOf(list[i].el));
+  } catch (e) {
+   dragAt = null;
+  }
+ }, true);
+ document.addEventListener("mouseup", function() {
+  [ 150, 700 ].forEach(function(t) {
+   setTimeout(function() {
+    try {
+     liveCheck();
+    } catch (e) {}
+   }, t);
+  });
+ }, true);
  var posDone = {};
  function profPos(o, force) {
   if (!o || !o.pos) return;
@@ -282,6 +384,7 @@
    lookApply();
   }
   put("act", n);
+  liveSet(o.pos);
   profPos(o, true);
   for (var i = 0; i < list.length; i++) {
    var el = list[i].el;
@@ -297,7 +400,9 @@
  }
  function profStart() {
   var a = get("act", 0);
-  if (a > 0 && list.length) profPos(profRead(a), false);
+  if (a > 0 && list.length) profPos({
+   pos: liveGet()
+  }, false);
  }
  var HOLD_MS = 2e3;
  (function() {
@@ -534,6 +639,7 @@
  document.addEventListener("mousemove", function(e) {
   CK.mx = e.clientX;
   CK.my = e.clientY;
+  CK.mt = Date.now();
  });
  document.addEventListener("keydown", function() {
   var c = document.getElementById("chat"), a = document.activeElement;
@@ -573,7 +679,7 @@
    if (typeof rmHelp === "function") rmHelp(b, {
     bar: ".cb-tb",
     t: [ "RingMate - Chat", "RingMate - Chat" ],
-    r: [ [ "Größe", "Size", "Macht den Chat kleiner oder größer.", "Makes the chat smaller or bigger." ], [ "Immer an", "Always on", "Der Chat bleibt immer sichtbar. Automatisch heißt: Das Spiel blendet ihn ein und aus.", "The chat always stays visible. Automatic means the game shows and hides it." ] ]
+    r: [ [ "Größe", "Size", "Macht den Chat kleiner oder größer.", "Makes the chat smaller or bigger." ], [ "Immer an", "Always on", "Der Chat bleibt immer sichtbar. Automatisch heißt: Das Spiel blendet ihn ein und aus.", "The chat always stays visible. Automatic means the game shows and hides it." ], [ "Farben der Namen", "Name colours", "Auf dem Server von assetto.club hat jede Welt ihre eigene Farbe. Dein Name bekommt die Farbe der Welt, in der du gerade bist.", "On the assetto.club server each world has its own colour. Your name gets the colour of the world you are in." ], [ "Welt wechseln", "Change world", "Nur auf dem Server von assetto.club. Schreib in den Chat: /world zeigt dir, in welcher Welt du bist. /world 1 oder /world 2 wechselt die Welt.", "Only on the assetto.club server. Type in the chat: /world tells you which world you are in. /world 1 or /world 2 changes the world." ] ]
    });
   }
   var au = b.querySelector(".cb-au"), t = get("chatalways", 0) === 1 ? _L("Always on", "Immer an") : _L("Automatic", "Automatisch");
@@ -593,6 +699,151 @@
   }
   return show && on;
  }
+ var MW = {
+  n: get("welt", 0) || 0,
+  t: 0,
+  me: "",
+  leer: 0
+ };
+ function nm(t) {
+  return String(t || "").replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").replace(/^ | $/g, "").toLowerCase();
+ }
+ function setWorld(n, why) {
+  if (n === MW.n) return;
+  MW.n = n;
+  put("welt", n);
+  log("Own world: " + (n || "unknown") + " (" + why + ")");
+ }
+ function myWorld(M) {
+  if (Date.now() - MW.t < 1500) return;
+  MW.t = Date.now();
+  if (!M.length) {
+   if (++MW.leer === 10) setWorld(0, "new chat");
+   return;
+  }
+  MW.leer = 0;
+  var f = window.ModelUIFreeRoamCars, D = f && f.details, here = {}, any = false, i, j;
+  if (D && typeof D.length === "number") for (i = 0; i < D.length; i++) {
+   var d = D[i];
+   if (!d) continue;
+   var k = nm(d.player_name);
+   if (!k) continue;
+   if (d.is_player === true || d.is_player === 1) MW.me = k; else {
+    here[k] = 1;
+    any = true;
+   }
+  }
+  var last = {}, srv = null, conf = 0;
+  for (i = 0; i < M.length; i++) {
+   var e = M[i], a = e.children[0], b = e.querySelector(".message-body");
+   if (!a) continue;
+   if (/^\s*>>/.test(a.textContent)) {
+    if (e.__sw === undefined || e.__st !== e.textContent) {
+     e.__st = e.textContent;
+     var bt = b ? b.textContent : e.textContent, m = /\b(?:you(?:'re| are)(?: now| currently)? (?:in|on)|welcome to) world\s*(\d+)/i.exec(b ? b.textContent : e.textContent);
+     e.__sw = m ? +m[1] : /world/i.test(bt) && /occupied|retry|is full|cannot|can't|failed|unable|denied/i.test(bt) ? -1 : 0;
+    }
+    if (e.__sw > 0) {
+     conf = e.__sw;
+     srv = {
+      n: conf,
+      i: i
+     };
+    } else if (e.__sw < 0 && srv && srv.cmd) srv = {
+     n: conf || MW.bef || 0,
+     i: i
+    };
+    continue;
+   }
+   var ich = nm(a.textContent), cm = (ich === "me" || MW.me && ich === MW.me) && /^\s*\/world\s+(\d+)\s*$/i.exec(b ? b.textContent : "");
+   if (cm) {
+    e.__st = e.textContent;
+    srv = {
+     n: +cm[1],
+     i: i,
+     cmd: 1
+    };
+    continue;
+   }
+   var w = /^\s*\[World (\d+)\]/i.exec(a.textContent), q = nm(a.textContent);
+   if (w && q) last[q] = {
+    n: +w[1],
+    i: i
+   };
+  }
+  if (srv && (MW.srv !== M[srv.i] || MW.srvt !== M[srv.i].__st)) {
+   MW.srv = M[srv.i];
+   MW.srvt = MW.srv.__st;
+   if (srv.cmd) {
+    if (MW.n !== srv.n) MW.bef = MW.n;
+   }
+   setWorld(srv.n, srv.cmd ? "typed" : "/world");
+   MW.fix = Date.now() - (srv.cmd ? 9e4 : 0);
+   return;
+  }
+  if (!any) return;
+  var v = {}, best = 0, sum = 0;
+  for (j in last) if (here[j]) {
+   v[last[j].n] = (v[last[j].n] || 0) + 1;
+   sum++;
+  }
+  for (j in v) if (v[j] > (v[best] || 0)) best = +j;
+  if (!best) return;
+  if (sum > v[best] && v[best] < 2 * (sum - v[best])) {
+   if (!MW.z) {
+    MW.z = 1;
+    log("Own world: names do not match clearly");
+   }
+   return;
+  }
+  if (MW.fix && Date.now() - MW.fix < 12e4) return;
+  setWorld(best, "names");
+ }
+ var CW = 0;
+ function chatWorld(c) {
+  if (++CW % 3) return;
+  var th = window.RMT ? RMT.id() : 0, w2 = th === 2 || th === 3 ? "rm-w4" : "rm-w2", M = c.getElementsByClassName("message");
+  myWorld(M);
+  for (var i = 0; i < M.length; i++) {
+   var e = M[i].children[0];
+   if (!e || e.tagName !== "SPAN") continue;
+   var t = e.textContent;
+   if (e.__w !== t + MW.n + MW.me) {
+    e.__w = t + MW.n + MW.me;
+    var m = /^\s*\[World (\d+)\]/i.exec(t), q = nm(t), ich = !m && (q === "me" || MW.me && q === MW.me), n = m ? +m[1] : ich ? MW.n : 0;
+    e.__k = n < 1 ? 0 : n === 1 ? 1 : n % 2 ? 3 : 2;
+   }
+   var cl = e.__k === 3 ? "rm-w3" : e.__k === 2 ? w2 : e.__k === 1 ? "rm-w1" : "";
+   [ "rm-w1", "rm-w2", "rm-w3", "rm-w4" ].forEach(function(k) {
+    var has = e.classList.contains(k), on = cl === k;
+    if (has !== on) {
+     if (on) e.classList.add(k); else e.classList.remove(k);
+    }
+   });
+  }
+ }
+ var CD = {
+  n: 0,
+  w: 0,
+  on: false
+ };
+ function chatDown(c, hover) {
+  var l = document.getElementById("listMessages");
+  if (!l || !c.contains(l)) return;
+  if (!CD.on || CD.on !== l) {
+   CD.on = l;
+   l.addEventListener("wheel", function() {
+    CD.w = Date.now();
+   });
+   l.addEventListener("mousedown", function() {
+    CD.w = Date.now();
+   });
+  }
+  if (++CD.n % 5 || l.clientHeight <= 0) return;
+  var now = Date.now();
+  if (now - CD.w < 15e3 || hover && now - (CK.mt || 0) < 15e3) return;
+  if (l.scrollHeight - l.clientHeight - l.scrollTop > 3) l.scrollTop = l.scrollHeight;
+ }
  function chatKeep() {
   var c = document.getElementById("chat");
   if (!c) return;
@@ -611,6 +862,15 @@
   CK.prev = cs0;
   var on = get("chatkeep", 1) === 1, r = c.getBoundingClientRect(), a = document.activeElement;
   var hover = r.width > 0 && CK.mx >= r.left && CK.mx <= r.right && CK.my >= r.top && CK.my <= r.bottom;
+  try {
+   chatDown(c, hover);
+   chatWorld(c);
+  } catch (e) {
+   if (!CD.err) {
+    CD.err = 1;
+    log("Error: Chat " + e);
+   }
+  }
   var focus = !!(a && a !== document.body && c.contains(a) && /INPUT|TEXTAREA/i.test(a.tagName || ""));
   var bar = chatBar(c, r, hover);
   var keep = get("chatalways", 0) === 1 || bar || on && (hover || focus || Date.now() - CK.typed < 4e3);
@@ -679,7 +939,7 @@
    (document.head || document.body).appendChild(st);
   }
   var bg = "rgba(13,17,22," + A.toFixed(2) + ")", bd = "rgba(70,82,94," + B + ")", hd = "rgba(22,27,33," + Math.min(1, A + .06).toFixed(2) + ")", Y = "#ffd23f";
-  st.textContent = [ "#chat{background-color:transparent !important;border-color:transparent !important;}", "#chat .chat{box-sizing:border-box;background-color:" + bg + " !important;border:.06rem solid " + bd + " !important;border-radius:.6rem !important;}", "#chat .hud-widget-focus-indicator{border-radius:.6rem !important;}", "#chat .chat-header{display:block !important;color:transparent !important;font-size:0 !important;overflow:hidden;position:absolute !important;left:.15rem;right:.15rem;top:.15rem;height:1.3rem !important;padding:0 !important;margin:0 !important;border-radius:.5rem .5rem 0 0 !important;background-color:transparent !important;background-image:linear-gradient(to bottom,rgba(13,17,22,1),rgba(13,17,22,0)) !important;pointer-events:none;z-index:3;}", "#chat .chat-header *{display:none !important;}", "#chat .message{border-bottom-width:.05rem !important;border-bottom-color:#2a3139 !important;}", "#chat .message.UINormal>span{color:#8dbdff !important;}", "#chat .message.UINormal .message-body{color:#dfe4ea !important;}", "#chat #input{box-sizing:border-box;height:1.7rem;padding:0 .35rem .3rem !important;}", "#chat #inputMessage{box-sizing:border-box;height:1.4rem !important;padding:0 .45rem !important;background-color:#1b2128 !important;border:.06rem solid #3a4652 !important;border-radius:.35rem !important;color:#eef1f4 !important;}", "#chat #inputMessage:focus{border-color:#1f6feb !important;}", "#mfd .mfd-content>*{box-sizing:border-box;background-color:" + bg + " !important;border:.05rem solid " + bd + " !important;border-bottom-width:0 !important;border-radius:.6rem .6rem 0 0 !important;overflow:hidden;}", "#mfd .mfd-content>ks-mfd-media-player{background-color:transparent !important;border-width:0 !important;}", "#mfd ks-media-player{overflow:hidden;border-radius:.6rem .6rem 0 0 !important;}", "#mfd .media-player-background{box-sizing:border-box;background-color:" + bg + " !important;border:.05rem solid " + bd + " !important;border-bottom-width:0 !important;border-radius:.6rem .6rem 0 0 !important;}", "#mfd .media-player-cover{border-radius:.6rem 0 0 0 !important;}", "#mfd .media-player-artist{color:#8d97a2 !important;}", "#mfd .media-player-time{color:#c7ced6 !important;}", "#mfd .media-player-time-bar{background-color:#2a3139 !important;border-radius:.15rem !important;}", "#mfd .media-player-time-bar-fill{background-color:#8dbdff !important;border-radius:.15rem !important;}", "#mfd .mfd-footer{box-sizing:border-box;background-color:" + hd + " !important;border:.05rem solid " + bd + " !important;border-top-color:#2a3139 !important;border-radius:0 0 .6rem .6rem !important;overflow:hidden;}", "#mfd .mfd-footer.rm-solo{border-top-color:" + bd + " !important;border-radius:.6rem !important;}", "#mfd .mfd-footer .mfd-label{color:#c7ced6 !important;}", "#mfd .mfd-footer .btn{color:#8d97a2 !important;}", "#mfd .mfd-footer .btn.active{color:#8dbdff !important;}", "#mfd .instrumentation>ks-mfd-slider:first-child{background-color:rgba(150,110,240,.2) !important;}", "#mfd ks-mfd-btn{border-bottom-color:transparent !important;}", "#mfd .mfdbtn-body{background-color:#253544 !important;border-color:#3a4652 !important;border-radius:.35rem !important;color:#eef1f4 !important;}", "#currentpoi .poi-item-header{box-sizing:border-box;background-color:" + bg + " !important;border:.05rem solid " + bd + " !important;border-radius:.6rem !important;overflow:hidden;}", "#currentpoi .poi-item-icon{border-radius:.55rem 0 0 .55rem !important;}", "#currentpoi .poi-item-type{color:#8d97a2 !important;}", "#currentpoi .current-poi-interaction{box-sizing:border-box;background-color:" + bg + " !important;border:.05rem solid " + bd + " !important;border-radius:.6rem !important;}", "#currentpoi .current-poi-interaction-button{border-radius:.35rem !important;}", "#mfd #btnGroupModes{background-color:" + hd + " !important;}", "#mfd #btnGroupModes ks-btnbasic{background-color:transparent !important;border-color:transparent !important;color:#8d97a2 !important;}", "#mfd #btnGroupModes ks-btnbasic *{color:#8d97a2 !important;}", "#mfd #btnGroupModes ks-btnbasic.selected{background-color:#1f6feb44 !important;}", "#mfd #btnGroupModes ks-btnbasic.selected *{color:#8dbdff !important;}", "#mfd ks-mfd-slider{border-bottom-color:#2a3139 !important;}", "#mfd .mfd-slider-value{color:" + Y + " !important;}", "#mfd .mfd-slider-suffix{color:#8d97a2 !important;}" ].join("");
+  st.textContent = [ "#chat{background-color:transparent !important;border-color:transparent !important;}", "#chat .chat{box-sizing:border-box;background-color:" + bg + " !important;border:.06rem solid " + bd + " !important;border-radius:.6rem !important;}", "#chat .hud-widget-focus-indicator{border-radius:.6rem !important;}", "#chat .chat-header{display:none !important;}", "#chat #listMessages{box-sizing:border-box !important;border-top:.25rem solid transparent !important;}", "#chat .message{border-bottom-width:.05rem !important;border-bottom-color:#2a3139 !important;}", "#chat .message.UINormal>span{color:#8dbdff !important;}", "#chat .message.message>span.rm-w1{color:#8dbdff !important;}", "#chat .message.message>span.rm-w2{color:#ff9ec7 !important;}", "#chat .message.message>span.rm-w4{color:#8dbdfe !important;}", "#chat .message.message>span.rm-w3{color:#9be39b !important;}", "#chat .message.UINormal .message-body{color:#dfe4ea !important;}", "#chat #input{box-sizing:border-box;height:1.7rem;padding:0 .35rem .3rem !important;}", "#chat #inputMessage{box-sizing:border-box;height:1.4rem !important;padding:0 .45rem !important;background-color:#1b2128 !important;border:.06rem solid #3a4652 !important;border-radius:.35rem !important;color:#eef1f4 !important;}", "#chat #inputMessage:focus{border-color:#1f6feb !important;}", "#mfd .mfd-content>*{box-sizing:border-box;background-color:" + bg + " !important;border:.05rem solid " + bd + " !important;border-bottom-width:0 !important;border-radius:.6rem .6rem 0 0 !important;overflow:hidden;}", "#mfd .mfd-content>ks-mfd-media-player{background-color:transparent !important;border-width:0 !important;}", "#mfd ks-media-player{overflow:hidden;border-radius:.6rem .6rem 0 0 !important;}", "#mfd .media-player-background{box-sizing:border-box;background-color:" + bg + " !important;border:.05rem solid " + bd + " !important;border-bottom-width:0 !important;border-radius:.6rem .6rem 0 0 !important;}", "#mfd .media-player-cover{border-radius:.6rem 0 0 0 !important;}", "#mfd .media-player-artist{color:#8d97a2 !important;}", "#mfd .media-player-time{color:#c7ced6 !important;}", "#mfd .media-player-time-bar{background-color:#2a3139 !important;border-radius:.15rem !important;}", "#mfd .media-player-time-bar-fill{background-color:#8dbdff !important;border-radius:.15rem !important;}", "#mfd .mfd-footer{box-sizing:border-box;background-color:" + hd + " !important;border:.05rem solid " + bd + " !important;border-top-color:#2a3139 !important;border-radius:0 0 .6rem .6rem !important;overflow:hidden;}", "#mfd .mfd-footer.rm-solo{border-top-color:" + bd + " !important;border-radius:.6rem !important;}", "#mfd .mfd-footer .mfd-label{color:#c7ced6 !important;}", "#mfd .mfd-footer .btn{color:#8d97a2 !important;}", "#mfd .mfd-footer .btn.active{color:#8dbdff !important;}", "#mfd .instrumentation>ks-mfd-slider:first-child{background-color:rgba(150,110,240,.2) !important;}", "#mfd ks-mfd-btn{border-bottom-color:transparent !important;}", "#mfd .mfdbtn-body{background-color:#253544 !important;border-color:#3a4652 !important;border-radius:.35rem !important;color:#eef1f4 !important;}", "#currentpoi .poi-item-header{box-sizing:border-box;background-color:" + bg + " !important;border:.05rem solid " + bd + " !important;border-radius:.6rem !important;overflow:hidden;}", "#currentpoi .poi-item-icon{border-radius:.55rem 0 0 .55rem !important;}", "#currentpoi .poi-item-type{color:#8d97a2 !important;}", "#currentpoi .current-poi-interaction{box-sizing:border-box;background-color:" + bg + " !important;border:.05rem solid " + bd + " !important;border-radius:.6rem !important;}", "#currentpoi .current-poi-interaction-button{border-radius:.35rem !important;}", "#mfd #btnGroupModes{background-color:" + hd + " !important;}", "#mfd #btnGroupModes ks-btnbasic{background-color:transparent !important;border-color:transparent !important;color:#8d97a2 !important;}", "#mfd #btnGroupModes ks-btnbasic *{color:#8d97a2 !important;}", "#mfd #btnGroupModes ks-btnbasic.selected{background-color:#1f6feb44 !important;}", "#mfd #btnGroupModes ks-btnbasic.selected *{color:#8dbdff !important;}", "#mfd ks-mfd-slider{border-bottom-color:#2a3139 !important;}", "#mfd .mfd-slider-value{color:" + Y + " !important;}", "#mfd .mfd-slider-suffix{color:#8d97a2 !important;}" ].join("");
  }
  function soloBar(off) {
   var m = document.getElementById("mfd");
@@ -1186,7 +1446,7 @@
   bar: ".jph",
   last: ".jpx",
   t: [ "RingMate - Einstellungen", "RingMate - Settings" ],
-  r: [ [ "Größe", "Size", "Karte, Chat, Tacho und andere Anzeigen vom Spiel größer oder kleiner machen.", "Make the map, chat, speedo and other game HUD elements bigger or smaller." ], [ "Profile", "Profiles", "3 Plätze für Größe und Position aller Fenster. Erst die Nummer wählen, dann Speichern oder Laden.", "3 slots for size and position of all windows. Pick a number, then Save or Load." ], [ "Aussehen", "Look", "Hintergrund und Rahmen gelten für alle RingMate-Fenster. Auf Wunsch auch für Chat, Multi-Display und das Orts-Fenster vom Spiel.", "Background and border apply to all RingMate windows. If you like, also to the game chat, multi display and location window." ], [ "Optionen", "Options", "Alles wird sofort gespeichert. Die Sprache wechselt nach ein paar Sekunden.", "Everything is saved right away. The language changes after a few seconds." ] ]
+  r: [ [ "Größe", "Size", "Karte, Chat, Tacho und andere Anzeigen vom Spiel größer oder kleiner machen.", "Make the map, chat, speedo and other game HUD elements bigger or smaller." ], [ "Speichern", "Saving", "Runden, Größen, Positionen und Optionen speichert RingMate von allein. Du musst nichts drücken.", "RingMate saves laps, sizes, positions and options automatically. You do not have to press anything." ], [ "Profile", "Profiles", "Zum Wechseln zwischen 3 Aufteilungen. Nummer wählen, dann Speichern. Laden holt genau diesen Stand zurück, auch wenn du inzwischen etwas verschoben hast.", "For switching between 3 layouts. Pick a number, then Save. Load brings back exactly that state, even if you moved things since." ], [ "Aussehen", "Look", "Hintergrund und Rahmen gelten für alle RingMate-Fenster. Auf Wunsch auch für Chat, Multi-Display und das Orts-Fenster vom Spiel.", "Background and border apply to all RingMate windows. If you like, also to the game chat, multi display and location window." ], [ "Optionen", "Options", "Alles wird sofort gespeichert. Die Sprache wechselt nach ein paar Sekunden.", "Everything is saved right away. The language changes after a few seconds." ] ]
  };
  function rmHelp(root, CF) {
   try {
@@ -1237,7 +1497,30 @@
    log("Error: help " + e);
   }
  }
+ function rmFont(el, id) {
+  let n = 0;
+  const iv = setInterval(() => {
+   if (++n > 20 || !el || !el.isConnected && n > 3) {
+    clearInterval(iv);
+    return;
+   }
+   try {
+    const f = window.getComputedStyle(el).fontFamily;
+    if (!f) return;
+    clearInterval(iv);
+    const k = "rm-font-" + id;
+    if (document.getElementById(k)) return;
+    const s = document.createElement("style");
+    s.id = k;
+    s.textContent = "#" + id + " button" + (id === "ringmate-hud" ? ",#rm-chatbar button" : "") + "{font-family:" + f + " !important;}";
+    (document.head || document.body).appendChild(s);
+   } catch (e) {
+    clearInterval(iv);
+   }
+  }, 300);
+ }
  me.mount(r => {
+  rmFont(r, "ringmate-hud");
   _L("", "");
   const h = {
    r: r,
@@ -1273,5 +1556,5 @@
   lookApply();
   gameLook();
  } catch (e) {}
- log("v1.4.0 loaded");
+ log("v1.5.0 loaded");
 })();
